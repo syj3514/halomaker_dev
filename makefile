@@ -25,7 +25,7 @@
 # --- Use the -DANG_MOM_OF_R option if you want the code to output the angular momentum of concentric shells for your DM halos
 ######
 
-COMPILO = "gfortran"
+COMPILO = "ifort"
 OPTIONS = #-DMETALS #-DBIG_RUN #-DRENORM -DANG_MOM_OF_R
 
 ifeq ($(COMPILO),"pgf90")
@@ -50,7 +50,7 @@ ifeq ($(COMPILO),"gfortran")
  F90C    = gfortran
  DEBUG   = -g -O0 -fbounds-check -fbacktrace #-debug -check -warn all -stand f90 
  OPTIM   = -O3
- FFLAGS  = ${OPTIONS} ${OPTIM} -m64 -cpp 
+ FFLAGS  = ${OPTIONS} ${OPTIM} -cpp 
  #FFLAGS  = ${OPTIONS} ${DEBUG} -cpp 
 endif
 

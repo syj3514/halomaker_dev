@@ -1300,6 +1300,7 @@ contains
        mvir   = tab_mass(ii)
        kvir   = tab_ekin(ii)
        pvir   = tab_epot(ii)
+       !write(*,*) avir, bvir, cvir, ii, amax, bmax, cmax
        avir   = real(ii,4)/real(ttab-1,4)*amax
        bvir   = real(ii,4)/real(ttab-1,4)*bmax
        cvir   = real(ii,4)/real(ttab-1,4)*cmax

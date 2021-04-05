@@ -90,6 +90,24 @@ contains
        omega_t  = omega_f*(af/aexp)**3
        omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
 
+    else if (type == 'Ra4') then
+
+       call read_ramses_nnew(name_of_file)
+
+       ! Computation of omega_t = omega_matter(t)
+       !
+       !                            omega_f*(1+z)^3
+       ! omega(z)   = ------------------------------------------------------------------
+       !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
+       !
+       !
+       !                              omega_lambda_0
+       ! omega_L(z) = ----------------------------------------------------------------
+       !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
+
+       omega_t  = omega_f*(af/aexp)**3
+       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+
     else if (type == 'Nzo') then
 
 #ifdef HDF
@@ -1534,6 +1552,263 @@ subroutine read_ramses_new(repository)
 #endif
 
   end subroutine read_ramses_new
+
+!****************************************************************************************************
+subroutine read_ramses_nnew(repository)
+
+  ! This routine reads DM particles dumped in the RAMSES 3.0 new i/o format.  
+
+    implicit none
+
+    character(len=*)            :: repository
+    integer(kind=4)             :: ndim,npart,idim,icpu,ipos,ncpu,i,ipar
+    integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar
+    integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
+    integer(kind=4),allocatable :: idp(:),llp(:)
+    integer(kind=1),allocatable :: fam(:),tag(:)
+    real(kind=8)                :: boxlen,tco,aexp_ram,hexp
+    real(kind=8)                :: omega_m,omega_l,omega_k,omega_b
+    real(kind=8)                :: scale_l,scale_d,scale_t,dummy
+    real(kind=8)                :: mtot,massres
+    real(kind=8),allocatable    :: dumout(:),tmpp(:,:),tmpv(:,:),tmpm(:),tmpt(:)
+    ! cannot do otherwise than setting all the strings to a value larger than that of a line 
+    ! in the input file and trim them whenever it is needed
+    character(len=200)          :: line,name,value,nomfich
+    character(len=5)            :: nchar,ncharcpu
+    logical                     :: ok
+    real(kind=8),dimension(:,:),allocatable::pos_tmp,vel_tmp
+    real(kind=8),dimension(:)  ,allocatable::mass_tmp
+    integer(kind=4)::npart_tmp
+    
+    ! NB: repository is directory containing output files
+    ! e.g. /horizon1/teyssier/ramses_simu/boxlen100_n256/output_00001/
+
+    ! read cosmological params in header of amr file
+    ipos    = index(repository,'output_')
+    nchar   = repository(ipos+7:ipos+13)
+    nomfich = trim(repository)//'amr_'//trim(nchar)//'.out00001'
+    inquire(file=nomfich,exist=ok)
+    if (.not. ok) then
+       write(errunit,*)'File '//trim(nomfich)//' not found'
+       stop
+    else
+       open(unit=10,file=nomfich,status='old',form='unformatted')
+       read(10) ncpu
+       read(10) ndim
+       read(10) nx,ny,nz
+       read(10) nlevelmax
+       read(10) ngridmax
+       read(10) idum
+       read(10) idum
+       read(10) boxlen
+       read(10) nout,idum,idum
+       allocate(dumout(nout))
+       read(10) dumout
+       read(10) dumout
+       deallocate(dumout)
+       read(10) tco
+       allocate(dumout(nlevelmax))
+       read(10) dumout
+       read(10) dumout
+       deallocate(dumout)
+       read(10) idum,nstep_coarse    
+       read(10) dummy
+       read(10) omega_m,omega_l,omega_k,omega_b,dummy
+       ! expansion factor, da/dtau
+       read(10) aexp_ram,hexp
+       read(10) dummy
+       close(10)
+!!$       write(errunit,991) ncpu,ndim,nstep_coarse
+!!$       write(errunit,993) nlevelmax,ngridmax
+!!$       write(errunit,997) boxlen*scale_l
+!!$       write(errunit,994) tco,aexp_ram,hexp
+!!$       write(errunit,995) omega_m,omega_l,omega_k,omega_b
+    end if
+991 format(' ncpu=',i6,' ndim=',i1,' nstep=',i6)
+993 format(' nlevelmax=',i3,' ngridmax=',i8)
+994 format(' t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
+995 format(' omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
+997 format(' boxlen=',1pe10.3,' h-1 Mpc')
+
+
+    nomfich = trim(repository)//'info_'//trim(nchar)//'.txt'
+    inquire(file=nomfich,exist=ok)
+    if (.not. ok) then
+       write(errunit,*)'File '//trim(nomfich)//' not found'
+       stop
+    else
+       open(unit=10,file=nomfich,status='old',form='formatted')
+       do
+          read (10,'(a)',end=2) line
+          i = scan(line,'=')
+          if (i == 0 .or. line(1:1) == '#') cycle
+          name  = trim(adjustl(line(:i-1)))
+          value = trim(adjustl(line(i+1:)))
+          ! check for a comment at end of line !
+          i     = scan(value,'!')
+          if (i /= 0) value = trim(adjustl(value(:i-1)))
+          !       write(errunit,*) trim(name),' : ',trim(value)
+          select case (trim(name))
+          case ('unit_l' , 'scale_l')
+             read(value,*) scale_l
+          case ('unit_d' , 'scale_d')
+             read(value,*) scale_d
+          case ('unit_t' , 'scale_t')
+             read(value,*) scale_t
+          end select
+       end do
+2      close(10)
+    endif
+
+    !write(errunit,*) 'scale_l,scale_d,scale_t: ',scale_l,scale_d,scale_t
+    Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
+    !write(errunit,*) 'af,hf,lboxp,ai,aexp: ',af,h_f,lboxp,ai,aexp_ram
+    aexp           = aexp_ram*af  
+    omega_f        = omega_m
+    omega_lambda_f = omega_l
+    omega_c_f      = omega_k
+
+    ! now read the particle data files
+    nomfich = trim(repository)//'/part_'//trim(nchar)//'.out00001'
+    inquire(file=nomfich,exist=ok) ! verify input file
+    if ( .not. ok ) then
+       write(errunit,*) trim(nomfich)//' not found.'
+       stop
+    endif
+    
+    open(unit=1,file=nomfich,status='old',form='unformatted')
+    read(1) ncpu
+    read(1) ndim
+    close(1)
+    
+    npart = 0
+    do icpu = 1,ncpu
+       call title(icpu,ncharcpu)
+       nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
+       !write(errunit,*)'> Reading file '//trim(nomfich)
+       open(unit=1,file=nomfich,status='old',form='unformatted')
+       read(1) ncpu2
+       read(1) ndim2
+       read(1) npart2
+       read(1) idum
+       read(1) nstar
+       read(1) dummy   
+       read(1) dummy
+       read(1) nsink
+       close(1)
+       npart = npart+npart2
+       !write(errunit,*) 'nstar',icpu,npart,npart2,nstar,nsink
+    end do
+    
+!!$    npart   = npart - nstar - nsink*2109
+!!$    nbodies = npart
+    npart   = npart - nstar
+    nbodies = npart
+    write(errunit,*)'> Found ',npart,'non-stellar particles'
+    write(errunit,*)'> Reading positions, velocities and masses...'
+    
+    allocate(pos_tmp(1:npart,1:ndim))
+    allocate(vel_tmp(1:npart,1:ndim))
+    allocate(mass_tmp(1:npart))
+ 
+    npart_tmp=0
+    do icpu = 1,ncpu
+       call title(icpu,ncharcpu)
+       nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
+       open(unit=1,file=nomfich,status='old',form='unformatted')
+       read(1) ncpu2
+       read(1) ndim2
+       read(1) npart2
+       read(1) idum
+       read(1) nstar
+       read(1) dummy   
+       read(1) dummy
+       read(1) nsink
+       allocate(tmpp(1:npart2,1:ndim),tmpv(1:npart2,1:ndim),tmpm(1:npart2) &
+            & ,tmpt(1:npart2),idp(1:npart2),llp(1:npart2),fam(1:npart2),tag(1:npart2))
+#ifdef METALS
+       allocate(dumout(1:npart2))
+#endif          
+       ! read all particle positions
+       do idim = 1,ndim
+          read(1) tmpp(1:npart2,idim)
+       end do
+       ! read all particle velocities
+       do idim = 1,ndim
+          read(1) tmpv(1:npart2,idim)
+       end do
+       ! read all particle masses
+       read(1) tmpm(1:npart2)
+       ! read all particle ids
+       read(1) idp(1:npart2)
+       ! read grid level of particles
+       read(1) llp(1:npart2)
+
+       ! read particle family
+       read(1) fam(1:npart2)
+       ! read particle tag
+       read(1) tag(1:npart2)
+
+       ! read all particle creation times if necessary
+       tmpt = 0.0
+       if ((nstar .gt. 0) .or. (nsink .gt. 0)) then 
+          read(1) tmpt(1:npart2)
+#ifdef METALS
+          read(1) dumout(1:npart2)
+#endif          
+       endif
+       close(1)
+
+       !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
+       ! now sort DM particles in ascending id order and get rid of stars !!!
+       do ipar=1,npart2
+          if (int(fam(ipar),4) .eq. 1) then 
+             ! put all positions between -0.5 and 0.5
+             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),4) - 0.5
+             ! convert code units to km/s 
+             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),4)*scale_l/scale_t*1e-5
+             mass_tmp(idp(ipar))       = real(tmpm(ipar),4)
+             npart_tmp=npart_tmp+1
+          end if
+       end do
+
+       deallocate(tmpp,tmpv,tmpm,tmpt,idp,llp,fam,tag)
+#ifdef METALS
+       deallocate(dumout)
+#endif          
+    end do
+    
+    npart=npart_tmp
+    nbodies=npart
+    write(errunit,*)'> Found ',npart,'DM particles'    
+    allocate(pos(1:npart,1:ndim))
+    allocate(vel(1:npart,1:ndim))
+    allocate(mass(1:npart))
+    pos(1:npart,1:ndim)=pos_tmp(1:npart,1:ndim)
+    vel(1:npart,1:ndim)=vel_tmp(1:npart,1:ndim)
+    mass(1:npart)      =mass_tmp(1:npart)
+    deallocate(pos_tmp,vel_tmp,mass_tmp)
+    
+    mtot = 0.0d0
+    do i = 1,npart
+       mtot = mtot + real(mass(i),8)
+    enddo
+    ! that is for the dark matter so let's add baryons now if there are any 
+    ! and renormalization flag is on !!
+    massres = minval(mass)*mboxp*1d11
+    massp   = minval(mass)
+    write(errunit,*) '> particle mass (in M_sun)               = ',massres
+#ifdef RENORM
+    massres = minval(mass)*mboxp*1d11/mtot
+    massp   = minval(mass)/real(mtot,4)
+    write(errunit,*) '> particle mass (in M_sun) after renorm  = ',massres
+#endif
+#ifdef BIG_RUN
+    deallocate(mass)
+#endif
+
+  end subroutine read_ramses_nnew
+
 
 !***********************************************************************
   subroutine title(n,nchar)
