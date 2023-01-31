@@ -1919,7 +1919,7 @@ subroutine read_ramses_nnew(repository)
     logical                                                 :: done
     
     if(dump_dms)then
-       nchar   = '00'//TRIM(file_num)
+       nchar   = TRIM(file_num)
        call system('mkdir HAL_'//TRIM(nchar))
     endif
 

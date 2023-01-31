@@ -230,25 +230,12 @@ contains
     write(errunit,'(1x,a16,i5)') '> Timestep  --->',numero_step
     write(errunit,*) '> -------------------'
     write(errunit,*) ''
+    write(errunit,*) ''
 
     call cpu_time(read_time_ini)
 
     ! read N-body info for this new step
     call read_data
-    if(nbodies.lt.nMembers) then
-      write(errunit,*)
-      write(errunit,*) 'ERROR in this snapshot:'
-      write(errunit,*) '> nbodies=',nbodies
-      write(errunit,*) '> nMembers=',nMembers
-      write(errunit,*) '> nbodies < nMembers_threshold !'
-      write(errunit,*) '> Skip this step'
-      if(allocated(pos)) deallocate(pos)
-      if(allocated(vel)) deallocate(vel)
-      if(allocated(mass)) deallocate(mass)
-      if(allocated(liste_parts)) deallocate(liste_parts)
-      if(allocated(liste_halos)) deallocate(liste_halos)
-      return
-   end if
 
     ! determine the age of the universe and current values of cosmological parameters
     call det_age()
@@ -429,6 +416,7 @@ contains
 
     write(errunit,*) '> In routine make_halos '
     write(errunit,*) '> ----------------------'
+    write(errunit,*) 'npart=',npart
     
     write(errunit,*)
     fPeriod    = real(FlagPeriod,8)
@@ -477,6 +465,22 @@ contains
        end select
     end if
     
+    if(nbodies.lt.nMembers) then
+       write(errunit,*)
+       write(errunit,*) 'ERROR in this snapshot:'
+       write(errunit,*) '> nbodies=',nbodies
+       write(errunit,*) '> nMembers=',nMembers
+       write(errunit,*) '> nbodies < nMembers_threshold !'
+       write(errunit,*) '> Skip this step'
+       !  if(allocated(pos)) deallocate(pos)
+       !  if(allocated(vel)) deallocate(vel)
+       if(allocated(density)) deallocate(density)
+       if(allocated(mass)) deallocate(mass)
+      !  if(allocated(liste_parts)) deallocate(liste_parts)
+      !  if(allocated(liste_halos)) deallocate(liste_halos)
+      return
+   end if
+
 #ifdef Test_Gd
     write(errunit,*) '> end of test for read_gadget'
     stop
