@@ -28,6 +28,15 @@
 COMPILO = "ifort"
 OPTIONS = #-DMETALS #-DBIG_RUN #-DRENORM -DANG_MOM_OF_R
 
+ifeq ($(COMPILO),"gfortran")
+# option when compiling with ifort (crozes, orac)
+ F90C    = gfortran
+ DEBUG   = -g -O0 -fbounds-check -fbacktrace #-debug -check -warn all -stand f90 
+ OPTIM   = -O3
+ FFLAGS  = ${OPTIONS} ${OPTIM} -cpp 
+ #FFLAGS  = ${OPTIONS} ${DEBUG} -cpp 
+endif
+
 ifeq ($(COMPILO),"pgf90")
 # options when compiling with pgf90 (meso, horizon1(k8-64), queeg)
 F90C    = pgf90
@@ -39,19 +48,10 @@ endif
 ifeq ($(COMPILO),"ifort")
 # option when compiling with ifort (crozes, orac)
  F90C    = ifort
- DEBUG   = -g -O0 -check bounds -traceback #-debug -check -warn all -stand f90 
- OPTIM   = -fast 
+ DEBUG   = -g -O0 -check bounds -traceback #-fpe0 -debug -check -warn all -stand f90 
+ OPTIM   = -O3 -traceback -foptimize-sibling-calls -fopenmp #-fast
  FFLAGS  = ${OPTIONS} ${OPTIM} -free -m64 -cpp 
- #FFLAGS  = ${OPTIONS} ${DEBUG} -cpp 
-endif
-
-ifeq ($(COMPILO),"gfortran")
-# option when compiling with ifort (crozes, orac)
- F90C    = gfortran
- DEBUG   = -g -O0 -fbounds-check -fbacktrace #-debug -check -warn all -stand f90 
- OPTIM   = -O3
- FFLAGS  = ${OPTIONS} ${OPTIM} -cpp 
- #FFLAGS  = ${OPTIONS} ${DEBUG} -cpp 
+ #FFLAGS  = ${OPTIONS} ${DEBUG} -free -m64 -cpp 
 endif
 
 # need these libs to read enzo HDF4 format

@@ -5,8 +5,8 @@ module fof
   ! defs for creating fof groups
   ! octtree
   type cell
-     real(kind=4)    :: size                    ! half lengh of the cell
-     real(kind=4)    :: pos(3)                  ! position of the center of the cell
+     real(kind=8)    :: size                    ! half lengh of the cell
+     real(kind=8)    :: pos(3)                  ! position of the center of the cell
      integer(kind=4) :: sister
      integer(kind=4) :: istart                  ! name of the cell next to this one with the same mother
      integer(kind=4) :: npart                   ! number of particule per cell
@@ -18,13 +18,13 @@ module fof
   type(cell)              :: celltmp(8)
 
   integer(kind=4) :: ncell, nleaf, ncellmax, npcellmax
-  real(kind=4)    :: pos_sh(3,8), p0(6,3), sizemax, sizemin
+  real(kind=8)    :: pos_sh(3,8), p0(6,3), sizemax, sizemin
   integer(kind=4), allocatable :: cellmother(:),cellsister(:),cellchild(:)
-  real(kind=4),    allocatable :: cellpos(:,:), cellsize(:)
+  real(kind=8),    allocatable :: cellpos(:,:), cellsize(:)
   integer(kind=4), allocatable :: iorder(:), iordertmp(:), idcellpart(:)
 
   ! fof group
-  real(kind=4)    ::fEps, fEps2
+  real(kind=8)    ::fEps, fEps2
   integer(kind=4), allocatable :: lstart(:),lend(:),ifof_order(:),idleaf(:)
   integer(kind=4) :: nfofmax
   integer(kind=4),allocatable :: fofstart(:), fofend(:)
@@ -62,7 +62,7 @@ subroutine fof_init
   else
      mass_eq = 1d0/real(nbodies,8)
   endif
-  fEps      = b_init*real(mass_eq,4)**(1./3.)
+  fEps      = b_init*real(mass_eq,8)**(1./3.)
   fEps2     = fEps*fEps
   sizemin   = fEps/sqrt(3.0)
   npcellmax = 50
@@ -288,7 +288,7 @@ subroutine create_cells(icell)
 
   integer(kind=4):: istart, iend, pos_inverse, ncreated
   integer(kind=4):: i, j, ip,itmp, icelltmp
-  real(kind=4)   :: d(3), size
+  real(kind=8)   :: d(3), size
 
   istart = kd_cell(icell)%istart
   iend   = istart + kd_cell(icell)%npart - 1
@@ -557,7 +557,7 @@ subroutine test_cell(ip,icell,fopen)
   integer(kind=4) :: ip, icell
   logical         :: fopen
   integer(kind=4) :: ic
-  real(kind=4)    :: d
+  real(kind=8)    :: d
 
   fopen = .true.
   do ic = 1,3
@@ -585,7 +585,7 @@ subroutine test_part(ip,ileaf,fsearch)
   integer(kind=4) :: ip, ileaf
   logical         :: fsearch
   integer(kind=4) :: ic
-  real(kind=4)    :: d
+  real(kind=8)    :: d
 
   fsearch = .false.
   do ic = 1,3
@@ -609,7 +609,7 @@ subroutine search_leaf(ip,ileaf,ileaflink,ilast_index)
   implicit none
   integer(kind=4) :: ip,ileaf,ileaflink,ilast_index
   integer(kind=4) :: i,ic,iplink
-  real(kind=4)    :: d(3), dist2
+  real(kind=8)    :: d(3), dist2
   logical         :: quicker
 
   quicker = (cellsize(ileaflink).lt.sizemin)
@@ -691,7 +691,7 @@ function pos_inverse(r)
  
   implicit none
 
-  real(kind=4)    :: r(3)
+  real(kind=8)    :: r(3)
   integer(kind=4) :: pos_inverse
 
   if (r(1).lt.0.and.r(2).lt.0.and.r(3).lt.0) pos_inverse = 1

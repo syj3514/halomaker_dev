@@ -36,9 +36,9 @@ contains
     implicit none
 
     integer(kind=4) :: i
-    real(kind=4)    :: deldrg,xw,xw2,xw3,xw4,tiny,one,two
+    real(kind=8)    :: deldrg,xw,xw2,xw3,xw4,tiny,one,two
 
-    tiny = 1.e-19
+    tiny = 1.d-19
     one  = 1.0
     two  = 2.0
 
@@ -156,8 +156,12 @@ contains
           read(value,*) SC
        case ('dcell_min')
           read(value,*) dcell_min
+       case ('eps_SC')
+          read(value,*) eps_SC
        case('nsteps','nsteps_do')
           read(value,*) nsteps
+       case('dump_DMs')
+          read(value,*) dump_dms
 #ifdef ANG_MOM_OF_R
        case ('agor_file') 
           write(agor_file,'(a,a)') trim(data_dir),trim(value)
@@ -213,8 +217,8 @@ contains
 
     integer(kind=4)                      :: indexp,ierr,i
     integer(kind=4)                      :: found,n_halo_contam,n_subs_contam
-    real(kind=4)                         :: read_time_ini,read_time_end
-    real(kind=4)                         :: t0,t1
+    real(kind=8)                         :: read_time_ini,read_time_end
+    real(kind=8)                         :: t0,t1
     logical                              :: printdatacheckhalo !put to true if bug after make_linked_list 
 #ifdef ANG_MOM_OF_R
     character(200)                       :: filename
@@ -231,6 +235,23 @@ contains
 
     ! read N-body info for this new step
     call read_data
+    if(nbodies.lt.nMembers) then
+      write(errunit,*)
+      write(errunit,*) 'ERROR in this snapshot:'
+      write(errunit,*) '> nbodies=',nbodies
+      write(errunit,*) '> nMembers=',nMembers
+      write(errunit,*) '> nbodies < nMembers_threshold !'
+      write(errunit,*) '> Skip this step'
+      if(allocated(pos)) deallocate(pos)
+      if(allocated(vel)) deallocate(vel)
+      if(allocated(mass)) deallocate(mass)
+      if(allocated(age_st)) deallocate(age_st)
+      if(allocated(met_st)) deallocate(met_st)
+      if(allocated(chem_st)) deallocate(chem_st)
+      if(allocated(liste_parts)) deallocate(liste_parts)
+      if(allocated(liste_halos)) deallocate(liste_halos)
+      return
+   end if
 
     ! determine the age of the universe and current values of cosmological parameters
     call det_age()
@@ -407,13 +428,13 @@ contains
     use neiKDtree
     implicit none 
 
-    real(kind=4)    :: read_time_ini,read_time_end
+    real(kind=8)    :: read_time_ini,read_time_end
 
     write(errunit,*) '> In routine make_halos '
     write(errunit,*) '> ----------------------'
     
     write(errunit,*)
-    fPeriod    = real(FlagPeriod,4)
+    fPeriod    = real(FlagPeriod,8)
     if(FlagPeriod.eq.1) then
        write(errunit,*) '> WARNING: Assuming PERIODIC boundary conditions --> make sure this is correct'
        periodic = .true.
@@ -602,7 +623,7 @@ contains
     omegaL   = omega_lambda_f
     omega0   = omega_f
     aexp_max = af
-    hubble   = H_f*1e-2
+    hubble   = H_f*1d-2
     boxsize2 = Lf
     xlong    = boxsize2
     ylong    = xlong
@@ -656,7 +677,7 @@ contains
        npch = npch + 1
        indexp = linked_list(indexp)       
     end do
-    h%m = real(masshalo,4)  ! in 10^11 M_sun
+    h%m = real(masshalo,8)  ! in 10^11 M_sun
 
     if(npch.ne.nb_of_parts(h%my_number)) then
        write(errunit,*) '> Fatal error in det_mass for', h%my_number
@@ -711,9 +732,9 @@ contains
        
     end do
 
-    h%L%x = real(lx,4)
-    h%L%y = real(ly,4)
-    h%L%z = real(lz,4)
+    h%L%x = real(lx,8)
+    h%L%y = real(ly,8)
+    h%L%z = real(lz,8)
 
     return
 
@@ -728,7 +749,7 @@ contains
     implicit none
 
     integer(kind=4) :: indexp
-    real(kind=4)    :: dr2max,dr2
+    real(kind=8)    :: dr2max,dr2
     type (vector)   :: dr
     type (halo)     :: h
  
@@ -795,7 +816,7 @@ contains
 
     type (halo)        :: h
     integer(kind=4)    :: indexp, icenter,ifirst 
-    real(kind=4)       :: maxdens, distmin
+    real(kind=8)       :: maxdens, distmin
     real(kind=8)       :: pcx,pcy,pcz,vcx,vcy,vcz,vmean,v2mean,sigma2,vnorm
     type(vector)       :: dr,pc
 
@@ -831,9 +852,9 @@ contains
        pcx  = pcx / real(h%m,8) + real(pos(ifirst,1),8)
        pcy  = pcy / real(h%m,8) + real(pos(ifirst,2),8)
        pcz  = pcz / real(h%m,8) + real(pos(ifirst,3),8)
-       pc%x = real(pcx,4)
-       pc%y = real(pcy,4)
-       pc%z = real(pcz,4)
+       pc%x = real(pcx,8)
+       pc%y = real(pcy,8)
+       pc%z = real(pcz,8)
        call correct_for_periodicity(pc)
        ! search particule closest to the cdm
        indexp  = ifirst
@@ -899,9 +920,9 @@ contains
     end do
     nmax=i
     
-    h%v%x = real(vcx,4)/h%m
-    h%v%y = real(vcy,4)/h%m
-    h%v%z = real(vcz,4)/h%m
+    h%v%x = real(vcx,8)/h%m
+    h%v%y = real(vcy,8)/h%m
+    h%v%z = real(vcz,8)/h%m
 
     vmean=sqrt(vcx**2+vcy**2+vcz**2)/h%m
 
@@ -918,7 +939,7 @@ contains
        endif
        indexp   = linked_list(indexp)
     end do
-    h%sigma = real(sqrt(sigma2/h%m),4)
+    h%sigma = real(sqrt(sigma2/h%m),8)
 
 !!$
 !!$    allocate(drr(1:nmax),mm(1:nmax),vxx(1:nmax),vyy(1:nmax),vzz(1:nmax))
@@ -974,7 +995,7 @@ contains
 !!$       sigma2 = sigma2 + mm(i)*(vnorm-vmean)**2
 !!$    end do
 !!$    write(*,*)mhalf,h%m,i
-!!$    h%sigma = real(sqrt(sigma2/mhalf),4)
+!!$    h%sigma = real(sqrt(sigma2/mhalf),8)
 !!$    deallocate(drr,mm,vxx,vyy,vzz)
 
     return
@@ -986,9 +1007,9 @@ contains
     implicit none
 
     integer(kind=4) :: i,j,ifirst
-    real(kind=4)    :: dist2ij
-    real(kind=4)    :: interact,rinveff,r3inveff
-    real(kind=4)    :: epstmp,massp2,lbox2
+    real(kind=8)    :: dist2ij
+    real(kind=8)    :: interact,rinveff,r3inveff
+    real(kind=8)    :: epstmp,massp2,lbox2
     type (vector)   :: dr
 
     save ifirst,epstmp,massp2
@@ -1041,10 +1062,10 @@ contains
     implicit none
 
     integer(kind=4) :: smindex
-    real(kind=4)    :: epsp,epsi,drdotdr,sdrdotdr,rinveff,r3inveff,drdeldrg
-    real(kind=4)    :: drsm,phsm,epseff,epsinv,dr,tiny,one 
+    real(kind=8)    :: epsp,epsi,drdotdr,sdrdotdr,rinveff,r3inveff,drdeldrg
+    real(kind=8)    :: drsm,phsm,epseff,epsinv,dr,tiny,one
 
-    tiny = 1.e-19
+    tiny = 1.d-19
     one  = 1.0
 
     if (gravsoft == 'harmonic') then
@@ -1108,12 +1129,12 @@ contains
     implicit none
 
     integer(kind=4)        :: nr,num_h,indexp,i,i_ell,louped_parts  
-    real(kind=4)           :: amax,bmax,cmax,v(3,3)
+    real(kind=8)           :: amax,bmax,cmax,v(3,3)
     real(kind=8)           :: tabm2(0:nr-1),tabk2(0:nr-1),tabp2(0:nr-1) !! double
     real(kind=8)           :: srm,srk                                   !! double
-    real(kind=4)           :: rmax,dra,drb,drc
-    real(kind=4)           :: r_ell,v2,rf
-    real(kind=4),parameter :: epsilon = 1.e-2
+    real(kind=8)           :: rmax,dra,drb,drc
+    real(kind=8)           :: r_ell,v2,rf
+    real(kind=8),parameter :: epsilon = 1.d-2
     type (vector)          :: posp,vt
     type (halo)            :: h
 
@@ -1225,10 +1246,10 @@ contains
     integer(kind=4)           :: i,ii
     ! ttab = 1000 bins for virial radius precision better than 1% of halo size 
     integer(kind=4),parameter :: ttab = 1000 
-    real(kind=4)              :: rvir,mvir,kvir,pvir,v(3,3)
-    real(kind=4)              :: amax,bmax,cmax,avir,bvir,cvir
+    real(kind=8)              :: rvir,mvir,kvir,pvir,v(3,3)
+    real(kind=8)              :: amax,bmax,cmax,avir,bvir,cvir
     real(kind=8)              :: tab_mass(0:ttab-1),tab_ekin(0:ttab-1),tab_epot(0:ttab-1)  !! double
-    real(kind=4)              :: virth,virth_old,volmin
+    real(kind=8)              :: virth,virth_old,volmin
     type (halo)               :: h
 
     ! compute properties inside ttab concentric principal ellipsoids centered on center of halo
@@ -1244,9 +1265,9 @@ contains
     do i = ttab-1,1,-1
        if (tab_mass(i-1) < tab_mass(i)) exit
     enddo
-    avir      = real(i,4)/real(ttab-1,4)*amax
-    bvir      = real(i,4)/real(ttab-1,4)*bmax
-    cvir      = real(i,4)/real(ttab-1,4)*cmax
+    avir      = real(i,8)/real(ttab-1,8)*amax
+    bvir      = real(i,8)/real(ttab-1,8)*bmax
+    cvir      = real(i,8)/real(ttab-1,8)*cmax
     rvir      = (avir*bvir*cvir)**(1./3.)
     ! assume initial departure from virialization is 100 %
     virth_old = 1.0
@@ -1259,9 +1280,9 @@ contains
        if (virth < virth_old) then 
           mvir      = tab_mass(i) 
           ! take the min here bc initialization throws away all the empty outer shells
-          avir      = min(avir,real(i,4)/real(ttab-1,4)*amax)
-          bvir      = min(bvir,real(i,4)/real(ttab-1,4)*bmax)
-          cvir      = min(cvir,real(i,4)/real(ttab-1,4)*cmax)
+          avir      = min(avir,real(i,8)/real(ttab-1,8)*amax)
+          bvir      = min(bvir,real(i,8)/real(ttab-1,8)*bmax)
+          cvir      = min(cvir,real(i,8)/real(ttab-1,8)*cmax)
           rvir      = (avir*bvir*cvir)**(1./3.)
           kvir      = tab_ekin(i) 
           pvir      = tab_epot(i)
@@ -1270,7 +1291,6 @@ contains
           if (virth <= 0.20) exit
        endif
     end do
-    !write(*,*)'Mvir=',mvir
  
     ! for small halos it may happen that virial theorem is not enforced to within 15 %
     ! bc the halo is not fully virialized yet or that it is valid by fluke (right combination
@@ -1287,30 +1307,24 @@ contains
  
     ! volume of the smallest concentric ellipsoid
     !Hub_pt   = H_f * sqrt(omega_f*(af/aexp)**3 +  omega_c_f*(af/aexp)**2 + omega_lambda_f)
-    volmin   = 4./3.*pi*(amax/real(ttab-1,4))*(bmax/real(ttab-1,4))*(cmax/real(ttab-1,4))
+    volmin   = 4./3.*pi*(amax/real(ttab-1,8))*(bmax/real(ttab-1,8))*(cmax/real(ttab-1,8))
     if (virth > 0.20 .or. mvir < vir_overdens*rho_mean*4./3.*pi*avir*bvir*cvir) then
        do ii = ttab-1,1,-1
           ! assume that the virial mass and radii are obtained when the density inside the ellipsoid 
           ! is greater than vir_overdens * rho_mean AND there is at least one particle inside the outermost
           ! ellipsoid shell
-          mvir = vir_overdens * rho_mean * volmin * real(ii,4)**3
+          mvir = vir_overdens * rho_mean * volmin * real(ii,8)**3
           !mvir = 200d0 * 3d0*Hub_pt**2/8d0/acos(-1d0)/gravconst * volmin * real(ii,4)**3
           if (tab_mass(ii) >= mvir .and. tab_mass(ii-1) < tab_mass(ttab-1)) exit
        enddo
        mvir   = tab_mass(ii)
        kvir   = tab_ekin(ii)
        pvir   = tab_epot(ii)
-       !write(*,*) avir, bvir, cvir, ii, amax, bmax, cmax
-       avir   = real(ii,4)/real(ttab-1,4)*amax
-       bvir   = real(ii,4)/real(ttab-1,4)*bmax
-       cvir   = real(ii,4)/real(ttab-1,4)*cmax
+       avir   = real(ii,8)/real(ttab-1,8)*amax
+       bvir   = real(ii,8)/real(ttab-1,8)*bmax
+       cvir   = real(ii,8)/real(ttab-1,8)*cmax
        rvir   = (avir*bvir*cvir)**(1./3.)
     endif
-    !write(*,*)ii,ttab-1
-    !write(*,*)'rhoc=',3d0*Hub_pt**2/8d0/acos(-1d0)/gravconst,'1d11 Msun/Mpc^3'
-    !write(*,*)tab_mass(ttab-1)
-    !write(*,*)'M200=',mvir
-    !write(*,*)'r200=',rvir
 
     ! check if virialization conditions were met --> if not set relevant quantities to zero: this is a 
     ! non-virialized halo ....
@@ -1329,8 +1343,8 @@ contains
        ! compute halo density profile within the virialized region
        call compute_halo_profile(h)
     else
-       write(*,*) 'halo bugged',h%my_number,mvir,rvir
-       write(*,*)h%p%x,h%p%y,h%p%z
+       write(*,*) 'halo bugged (ID, Mvir, Rvir)',h%my_number,mvir,rvir
+       write(*,*) 'at 'h%p%x,h%p%y,h%p%z
        stop
     endif
 
@@ -1381,7 +1395,7 @@ contains
 
     implicit none
 
-    real(kind=4) :: temps,x,omm,oml
+    real(kind=8) :: temps,x,omm,oml
 
     temps = 1./sqrt(omm*x**5+(1.0-omm-oml)*x**4+oml*x**2)
 
@@ -1394,7 +1408,7 @@ contains
 
     implicit none
 
-    real(kind=4) :: temps,temps_turn_around,x,omm,oml
+    real(kind=8) :: temps,temps_turn_around,x,omm,oml
 
     temps = omm*x**5+(-omm-oml)*x**4+oml*x**2
     if (temps > 0.0) then 
@@ -1419,7 +1433,7 @@ contains
 
     implicit none
 
-    real(kind=4) :: x,omm,oml,temp,dtda_turn_around
+    real(kind=8) :: x,omm,oml,temp,dtda_turn_around
 
     temp = omm*x + oml/x**2 - (omm+oml)
     if (temp .gt. 0.0) then
@@ -1440,28 +1454,22 @@ contains
     implicit none
 
     type (halo)     :: h
-    real(kind=4)    :: v(3,3)
-#ifdef ANG_MOM_OF_R
-    real(kind=4)    :: amax,bmax,cmax
-#endif
+    real(kind=8)    :: v(3,3)
     real(kind=8)    :: x0,y0,z0,r0
+#ifdef ANG_MOM_OF_R
+    real(kind=8)    :: amax,bmax,cmax
+#endif
+    
     integer         :: nx
 
     if(method.ne."FOF".and.DPMMC) then
        x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)
        nx=9 ! The initial mesh have a size of 2 times the maximum radius (~virial radius)
-!!$       ! R_vir = (M_vir/ (264*pi*rho_m(z=0)) )^1/3 / (1+z)
-!!$       r0= (h%m*1d11*2d33)/(264.0d0*acos(-1d0)*omega_f*1.88d-29*(H_f/100.0d0)**2d0)**(1d0/3d0)*aexp/3.08d24
        call det_halo_center_multiscale(h,x0,y0,z0,r0,nx)
     endif
     if(method.ne."FOF".and.SC) then
-       x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)*0.2d0
-!!$       ! R_vir = (M_vir/ (264*pi*rho_m(z=0)) )^1/3 / (1+z)
-!!$       r0= (h%m*1d11*2d33)/(264.0d0*acos(-1d0)*omega_f*1.88d-29*(H_f/100.0d0)**2d0)**(1d0/3d0)*aexp/3.08d24
-!!$       write(*,*)h%my_number
-!!$       write(*,*)h%p%x,h%p%y,h%p%z
+       x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)
        call det_halo_center_sphere(h,x0,y0,z0,r0)
-!!$       write(*,*)h%p%x,h%p%y,h%p%z
     endif
 
     ! compute principal axis of halo
@@ -1491,13 +1499,13 @@ contains
     implicit none
 
     external midpnt
-    real(kind=4) :: age0,age1,somme0,somme1,omm,oml
+    real(kind=8) :: age0,age1,somme0,somme1,omm,oml
     save age0
 
     omm  = omega_f
     oml  = omega_lambda_f
     ! age0 is the age of the universe @ the beginning of the simulation (in Gyr)
-    call qromo(temps,omm,oml,(af/ai),real(10001.,4),somme0,midpnt) 
+    call qromo(temps,omm,oml,(af/ai),real(10001.,8),somme0,midpnt) 
     age0 = 977.78*somme0/H_f            
 
     ! age1 is the time between the beginning of the simulation and the current timestep (in Gyr)
@@ -1538,13 +1546,13 @@ contains
     
     implicit none
     
-    real(kind=4) :: a,b,eta,omega_maxexp,age,reduce,cubic
+    real(kind=8) :: a,b,eta,omega_maxexp,age,reduce,cubic
     
     ! convert age of universe from Gyr back into inverse Hubble parameter units
     age       = age_univ/977.78*H_f
     ! compute the overdensity needed to reach maximum expansion by half the age of the universe
     omega_maxexp = omega_f
-    call collapse(age/2.0,omega_maxexp,1.e-6)
+    call collapse(age/2.0,omega_maxexp,1.d-6)
     ! calculate how far an object collapses to virial equilibrium
     eta = 2.0*omega_lambda_f/omega_maxexp*(af/aexp)**3
     if (eta == 0.0) then
@@ -1576,9 +1584,9 @@ contains
 
     implicit none
     
-    real(kind=4)            :: age0,omm,acc,oml
-    real(kind=4)            :: age,omax,omin,age_f
-    real(kind=4), parameter :: omax0=1.e7,omin0=1.e0 
+    real(kind=8)            :: age0,omm,acc,oml
+    real(kind=8)            :: age,omax,omin,age_f
+    real(kind=8), parameter :: omax0=1.d7,omin0=1.d0 
     ! IMPORTANT NOTE: omax0 corresponds to a perturbation turning around at z=140 in a LCDM standard cosmology
     !                 and needs to be increased if you analyze outputs before this redshift ...
   
@@ -1590,8 +1598,8 @@ contains
     oml  = omega_lambda_f
     do while (abs(age-age0) .gt. acc*age0 .and. omax-omin .gt. acc*omm)
        omm = 0.5*(omax+omin)
-       call qromo(temps_turn_around,omm,oml,real(101,4),real(10001,4),age_f,midpnt)
-       call qromo(temps_turn_around,omm,oml,real(1,4),real(101,4),age,midpnt)
+       call qromo(temps_turn_around,omm,oml,real(101,8),real(10001,8),age_f,midpnt)
+       call qromo(temps_turn_around,omm,oml,real(1,8),real(101,8),age,midpnt)
        if (age+age_f .gt. age0) then
           omin = omm
        else
@@ -1615,7 +1623,7 @@ contains
 
     integer(kind=4)           :: indexp,indexpp,np
     integer(kind=4),parameter :: full_PE = 1000 ! below this number of parts, we calculate full potential energy 
-    real(kind=4)              :: v2,rf          ! rf is elliptic integral function from numrec
+    real(kind=8)              :: v2,rf          ! rf is elliptic integral function from numrec
     real(kind=8)              :: ped,ked        ! need hi precision for potential and ke energy sum.   
     logical(kind=4)           :: count_pairs
     type (halo)               :: h
@@ -1641,7 +1649,7 @@ contains
           end do
           indexp = linked_list(indexp)
        end do
-       h%ep = real(ped,4) * gravconst / Lbox_pt
+       h%ep = real(ped,8) * gravconst / Lbox_pt
     end if
 
     ! get kinetic energy (in center-of-halo frame)
@@ -1667,7 +1675,7 @@ contains
        endif
        indexp  = linked_list(indexp)
     end do
-    h%ek = 0.5*real(ked,4)
+    h%ek = 0.5*real(ked,8)
     ! get total energy 
     h%et = h%ek + h%ep
     
@@ -1788,12 +1796,7 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     real(kind=8)       :: pcx,pcy,pcz,dr2,deltax
     type(vector)       :: dr,pc
 
-    deltax=2d0*r0
     r02=r0*r0
-
-!!$    if(h%my_number == 66)then 
-!!$       write(*,*)'***',r0
-!!$    endif
 
     ! compute cdm
     pcx   = 0d0 ; pcy   = 0d0 ; pcz = 0d0 ; mtot=0d0
@@ -1836,19 +1839,14 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
        zc = z0
     endif
     
-!!$    if(h%my_number == 66)then 
-!!$       write(*,'(A,4f10.5)')'***',xc,yc,zc,r0
-!!$    endif
 
-    nxnew=4
-    if(deltax > dble(nxnew)*dcell_min .and. mtot>0)then
-       call det_halo_center_sphere(h,xc,yc,zc,0.9d0*r0)
+    if(r0 > dcell_min .and. mtot>0)then
+       call det_halo_center_sphere(h,xc,yc,zc,(1d0-eps_SC)*r0)
     else
-!!$       if(h%my_number == 66)write(*,*)'Finalising the position'
 
-       pc%x = real(xc,4)
-       pc%y = real(yc,4)
-       pc%z = real(zc,4)
+       pc%x = real(xc,8)
+       pc%y = real(yc,8)
+       pc%z = real(zc,8)
        call correct_for_periodicity(pc)
        ! search particule closest to the cdm
        distmin = r02
@@ -1864,9 +1862,6 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
              if (dr2.lt.distmin) then
                 itarget = indexp
                 distmin = dr2
-!!$                if(h%my_number == 66)then 
-!!$                   write(*,*)'itarget',itarget
-!!$                endif
              end if
              indexp = linked_list(indexp)
           end do
@@ -1883,12 +1878,11 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     
   end subroutine det_halo_center_sphere
 !***********************************************************************
-
   subroutine compute_spin_parameter(h)
 
     implicit none
 
-    real(kind=4)                :: hl,spin
+    real(kind=8)                :: hl,spin
     type (halo)                 :: h
 
     hl                  = h%L%x**2 + h%L%y**2 + h%L%z**2
@@ -1909,7 +1903,7 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     implicit none
 
     integer(kind=4) :: num_h,indexp
-    real(kind=4)    :: mat(1:3,1:3)
+    real(kind=8)    :: mat(1:3,1:3)
     real(kind=8)    :: md(1:3,1:3)
     type (vector)   :: dr
     type (halo)     :: h
@@ -1952,15 +1946,25 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
 
     end do
 
-    mat(1,1) = real(md(1,1),4)
-    mat(1,2) = real(md(1,2),4)
-    mat(1,3) = real(md(1,3),4)
-    mat(2,1) = real(md(2,1),4)
-    mat(2,2) = real(md(2,2),4)
-    mat(2,3) = real(md(2,3),4)
-    mat(3,1) = real(md(3,1),4)
-    mat(3,2) = real(md(3,2),4)
-    mat(3,3) = real(md(3,3),4)
+!!$    mat(1,1) = real(md(1,1),8)
+!!$    mat(1,2) = real(md(1,2),8)
+!!$    mat(1,3) = real(md(1,3),8)
+!!$    mat(2,1) = real(md(2,1),8)
+!!$    mat(2,2) = real(md(2,2),8)
+!!$    mat(2,3) = real(md(2,3),8)
+!!$    mat(3,1) = real(md(3,1),8)
+!!$    mat(3,2) = real(md(3,2),8)
+!!$    mat(3,3) = real(md(3,3),8)
+
+    mat(1,1) = md(1,1)
+    mat(1,2) = md(1,2)
+    mat(1,3) = md(1,3)
+    mat(2,1) = md(2,1)
+    mat(2,2) = md(2,2)
+    mat(2,3) = md(2,3)
+    mat(3,1) = md(3,1)
+    mat(3,2) = md(3,2)
+    mat(3,3) = md(3,3)
 
 
 
@@ -1976,8 +1980,8 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     implicit none
 
     integer(kind=4) :: nrot
-    real(kind=4)    :: mat(1:3,1:3)
-    real(kind=4)    :: d(3),v(3,3)
+    real(kind=8)    :: mat(1:3,1:3)
+    real(kind=8)    :: d(3),v(3,3)
     type (halo)     :: h
 
 
@@ -2003,8 +2007,8 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     integer(kind=4) :: indexp
     type(halo)      :: h
     type(vector)    :: dr, dv
-    real(kind=4)    :: amax,bmax,cmax,v(3,3) ! computed in tab_props_inside
-    real(kind=4)    :: dra, drb, drc, r_ell
+    real(kind=8)    :: amax,bmax,cmax,v(3,3) ! computed in tab_props_inside
+    real(kind=8)    :: dra, drb, drc, r_ell
     integer(kind=4) :: i_ell
     type(vector)    :: L(nshells)  ! ang mom of a shell (in 10**11 Msun * km/s * Mpc)
     real(kind=8)    :: m(nshells)  ! mass of a shell (in 10**11 Msun)

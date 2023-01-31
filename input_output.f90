@@ -39,8 +39,9 @@ contains
 
     ! then read name of snapshot, its type (pm, p3m, SN, Nzo, Gd), num of procs used and number of snapshot
     read(12,*) name_of_file,type,nbPes,numstep
-    write(file_num,'(i3.3)') numstep
+    write(file_num,'(i5.5)') numstep
     write(name_of_file,'(a,a)') trim(data_dir),trim(name_of_file)
+    write(errunit,*), name_of_file
 
     ! Note 1: old treecode SNAP format has to be converted [using SNAP_to_SIMPLE (on T3E)] 
     !         into new treecode SIMPLE (SN) format.
@@ -251,18 +252,18 @@ contains
     type(header)       :: io_header
     integer(kind=4)                      :: VN,nbaryon,id_part,idp,itype
     integer(kind=4),allocatable          :: Vid(:)
-    real(kind=4),allocatable             :: Gd_pos(:,:),Gd_vel(:,:)    
+    real(kind=8),allocatable             :: Gd_pos(:,:),Gd_vel(:,:)    
 #ifndef BIG_RUN
-    real(kind=4),allocatable             :: Gd_mass(:)
+    real(kind=8),allocatable             :: Gd_mass(:)
     integer(kind=4)                      :: VN_lr,VN_total,nlr
-    real(kind=4)                         :: HRsoftlen, LRsoftlen    
+    real(kind=8)                         :: HRsoftlen, LRsoftlen    
 #endif
-    real(kind=4)                         :: Lbox_pt_local
+    real(kind=8)                         :: Lbox_pt_local
     ! softening lengths (comoving, and maximum physical in kpc/h) used in the simulation:
-    real(kind=4),parameter               :: HRepscom = 10.0, HRepsmaxph = 5.0
-    real(kind=4),parameter               :: LRepscom = 10.0, LRepsmaxph = 5.0
+    real(kind=8),parameter               :: HRepscom = 10.0, HRepsmaxph = 5.0
+    real(kind=8),parameter               :: LRepscom = 10.0, LRepsmaxph = 5.0
     integer(kind=4)                      :: i,ierr
-    real(kind=4)                         :: Omega0,OmegaBaryon,mass_fac 
+    real(kind=8)                         :: Omega0,OmegaBaryon,mass_fac 
     character*200                        :: paramname,value,line,fileparam
     logical(kind=4)                      :: gadget1
 #ifdef Test_Gd
@@ -270,8 +271,8 @@ contains
     integer(kind=4),allocatable          :: typeindex(:)
 #ifndef BIG_RUN
     integer(kind=4)                      :: nvlr
-    real(kind=4)                         :: massmin,massmax
-    real(kind=4), allocatable            :: massloc(:)
+    real(kind=8)                         :: massmin,massmax
+    real(kind=8), allocatable            :: massloc(:)
 #endif
 #endif
 
@@ -345,18 +346,18 @@ contains
           
           write(errunit,*)
           write(errunit,*) '> Useful data from header:'
-          write(errunit,*) '> io_header%time (aexp/af)          :',real(io_header%time,4)
-          write(errunit,*) '> io_header%redshift                :',real(io_header%redshift,4)
-          write(errunit,*) '> io_header%Boxsize                 :',real(io_header%Boxsize,4)
-          write(errunit,*) '> io_header%Omega0                  :',real(io_header%Omega0,4)
-          write(errunit,*) '> io_header%OmegaLambda             :',real(io_header%OmegaLambda,4)
-          write(errunit,*) '> io_header%HubbleParam             :',real(io_header%HubbleParam,4)
+          write(errunit,*) '> io_header%time (aexp/af)          :',real(io_header%time,8)
+          write(errunit,*) '> io_header%redshift                :',real(io_header%redshift,8)
+          write(errunit,*) '> io_header%Boxsize                 :',real(io_header%Boxsize,8)
+          write(errunit,*) '> io_header%Omega0                  :',real(io_header%Omega0,8)
+          write(errunit,*) '> io_header%OmegaLambda             :',real(io_header%OmegaLambda,8)
+          write(errunit,*) '> io_header%HubbleParam             :',real(io_header%HubbleParam,8)
           write(errunit,*)
 
 #ifdef Test_Gd
           do itype = 1,6
              write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-             write(errunit,'(1x,a,i1,1x,a1,1x,e10.4)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+             write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
           end do
           write(errunit,*)
 #endif
@@ -370,7 +371,7 @@ contains
              write(errunit,*) '> Some particles have not been accounted for.'
              do itype = 1,6
                 write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-                write(errunit,'(1x,a,i1,1x,a1,1x,e10.4)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
              end do
              write(errunit,*) '> Make sure this is correct'
              write(errunit,*)
@@ -384,7 +385,7 @@ contains
 #else
              do itype = 1,6
                 write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-                write(errunit,'(1x,a,i1,1x,a1,1x,e10.4)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
              end do
              write(errunit,*)
              write(errunit,*) '> WARNING: interpreting type 2 particles as high res DM particles '
@@ -568,7 +569,7 @@ contains
 !    write(errunit,*) '  SN_aexp, z                                   : ',aexp,-1.+af/aexp 
 #ifdef BIG_RUN
     ! have to recalculate mboxp because Gadget particles are in physical units 
-    mboxp = io_header%massarr(2)*10./H_f*real(nbodies,4) ! in 10^11 M_sun
+    mboxp = io_header%massarr(2)*10./H_f*real(nbodies,8) ! in 10^11 M_sun
     massp = io_header%massarr(2)*10./H_f/mboxp  !in units of mboxp
 #else
     ! count low res and high res DM particles
@@ -591,7 +592,7 @@ contains
     if (VN_total /= nbodies) then
        stop ' > read_gadget... ERROR: nlr + nhr /= nbodies !' 
     endif
-    mboxp = real(sum(real(mass,8)),4)*10./H_f ! in 10^11 M_sun
+    mboxp = real(sum(real(mass,8)),8)*10./H_f ! in 10^11 M_sun
     massp = massp*10./H_f/mboxp  !in units of mboxp
 #endif
     
@@ -616,8 +617,8 @@ contains
     vel           = vel *sqrt(io_header%time)
 #ifndef BIG_RUN
     ! Physical softening length at the current time, used in the original simulation
-    HRsoftlen  = min(real(io_header%time,4)*HRepscom,HRepsmaxph)
-    LRsoftlen  = min(real(io_header%time,4)*LRepscom,LRepsmaxph)
+    HRsoftlen  = min(real(io_header%time,8)*HRepscom,HRepsmaxph)
+    LRsoftlen  = min(real(io_header%time,8)*LRepscom,LRepsmaxph)
     ! get epsvect = softening length in units of "fraction of Lbox(t)", as needed by subroutine softgrav:
     epsvect(1:nhr)  = HRsoftlen/(10.*H_f*Lbox_pt_local)
     epsvect(nhr+1:) = LRsoftlen/(10.*H_f*Lbox_pt_local)
@@ -698,11 +699,11 @@ contains
     implicit none
 
     character(len=*)                    :: filename
-    real(kind=4),dimension(1:262144,3)  :: tab
+    real(kind=8),dimension(1:262144,3)  :: tab
     integer(kind=4),dimension(1:262144) :: itab        
     integer(kind=8)                     :: ikey          
     integer(kind=4)                     :: i,n
-    real(kind=4),allocatable            :: eps(:),acc(:,:),pot(:),times(:),tsteps(:),id(:)
+    real(kind=8),allocatable            :: eps(:),acc(:,:),pot(:),times(:),tsteps(:),id(:)
 
     open(1,file=filename,status='old',form='unformatted',action='read',access='sequential')
     ! Check for the format
@@ -878,7 +879,7 @@ contains
     character(len=*)                     :: filename
     character(len=len_trim(filename)+10) :: nameoffile
     integer(kind=4)                      :: nattributes
-    real(kind=4)                         :: vel_conversion
+    real(kind=8)                         :: vel_conversion
     real(kind=8)                         :: mass_sum
 
     ! read main enzo parameter file for cosmology parameters
@@ -899,7 +900,7 @@ contains
     write(errunit,*) '> total number of DM particles = ',size(mass)
     write(errunit,*) '> particle mass (in M_sun)     = ',minval(mass)*mboxp*1e11
 #ifdef RENORM    
-    mass      = mass / real(mass_sum,4) ! correct for baryons (renormalize assuming total mass is DM only)
+    mass      = mass / real(mass_sum,8) ! correct for baryons (renormalize assuming total mass is DM only)
     write(errunit,*) '> particle mass after renormalization (in M_sun) = ',minval(mass)*mboxp*1e11
 #endif
     ! Define mass ratio between high res and low res parts
@@ -929,7 +930,7 @@ contains
     ! than the number of characters on a single line and trim them if needed
     character(len=200) :: line,name,value
     integer(kind=4)    :: i,nattributes,boundary_conditions
-    real(kind=4)       :: vel_conversion
+    real(kind=8)       :: vel_conversion
 
     call open_exist(20,name_of_file)
 
@@ -998,10 +999,10 @@ contains
 #ifdef r8
     real(kind=8),allocatable    :: pbuffer(:,:)
 #else
-    real(kind=4),allocatable    :: pbuffer(:,:)
+    real(kind=8),allocatable    :: pbuffer(:,:)
 #endif
-    real(kind=4),allocatable    :: vbuffer(:,:),mbuffer(:)
-    real(kind=4)                :: delta_x,cell_volume,grid_left_edge,grid_right_edge
+    real(kind=8),allocatable    :: vbuffer(:,:),mbuffer(:)
+    real(kind=8)                :: delta_x,cell_volume,grid_left_edge,grid_right_edge
     external dsgdata,dsgdims
 
     npart_total = 0
@@ -1068,7 +1069,7 @@ contains
 
        ! Finally read in the data for the particles
        case ('ParticleFileName')
-          delta_x     = (grid_right_edge - grid_left_edge)/real(grid_end_index - grid_start_index + 1,4)
+          delta_x     = (grid_right_edge - grid_left_edge)/real(grid_end_index - grid_start_index + 1,8)
           cell_volume = delta_x**3
           ip          = verify(name_of_file,'hierarchy',back=.true.)
           file_name   = trim(adjustl(name_of_file(:ip)))
@@ -1161,11 +1162,11 @@ contains
     integer(kind=4)             :: ncpu2,npart2,ndim2
     integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:)
-    real(kind=4)                :: boxlen,tco,aexp_ram,hexp
-    real(kind=4)                :: omega_m,omega_l,omega_k,omega_b
-    real(kind=4)                :: scale_l,scale_d,scale_t
+    real(kind=8)                :: boxlen,tco,aexp_ram,hexp
+    real(kind=8)                :: omega_m,omega_l,omega_k,omega_b
+    real(kind=8)                :: scale_l,scale_d,scale_t
     real(kind=8)                :: mtot,massres
-    real(kind=4),allocatable    :: tmpp(:,:),tmpv(:,:),tmpm(:)
+    real(kind=8),allocatable    :: tmpp(:,:),tmpv(:,:),tmpm(:)
     character*200               :: nomfich
     character*5                 :: nchar,ncharcpu
     logical                     :: ok
@@ -1295,7 +1296,7 @@ contains
     write(errunit,*) '> particle mass (in M_sun)               = ',massres
 #ifdef RENORM
     massres = minval(mass)*mboxp*1d11/mtot
-    massp   = minval(mass)/real(mtot,4)
+    massp   = minval(mass)/real(mtot,8)
     write(errunit,*) '> particle mass (in M_sun) after renorm  = ',massres
 #endif
 #ifdef BIG_RUN
@@ -1312,7 +1313,8 @@ subroutine read_ramses_new(repository)
     implicit none
 
     character(len=*)            :: repository
-    integer(kind=4)             :: ndim,npart,idim,icpu,ipos,ncpu,i,ipar
+!!$    integer(kind=8)             :: npart
+    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar
     integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar
     integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
@@ -1328,7 +1330,7 @@ subroutine read_ramses_new(repository)
     logical                     :: ok
     real(kind=8),dimension(:,:),allocatable::pos_tmp,vel_tmp
     real(kind=8),dimension(:)  ,allocatable::mass_tmp
-    integer(kind=4)::npart_tmp
+    integer(kind=8)::npart_tmp
     
     ! NB: repository is directory containing output files
     ! e.g. /horizon1/teyssier/ramses_simu/boxlen100_n256/output_00001/
@@ -1368,13 +1370,14 @@ subroutine read_ramses_new(repository)
        read(10) aexp_ram,hexp
        read(10) dummy
        close(10)
-!!$       write(errunit,991) ncpu,ndim,nstep_coarse
-!!$       write(errunit,993) nlevelmax,ngridmax
-!!$       write(errunit,997) boxlen*scale_l
-!!$       write(errunit,994) tco,aexp_ram,hexp
-!!$       write(errunit,995) omega_m,omega_l,omega_k,omega_b
+       write(errunit,*), " > From AMR file:",trim(nomfich)
+       write(errunit,991) ncpu,ndim,nstep_coarse
+       write(errunit,993) nlevelmax,ngridmax
+       write(errunit,997) boxlen*scale_l
+       write(errunit,994) tco,aexp_ram,hexp
+       write(errunit,995) omega_m,omega_l,omega_k,omega_b
     end if
-991 format(' ncpu=',i6,' ndim=',i1,' nstep=',i6)
+991 format(' ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
 993 format(' nlevelmax=',i3,' ngridmax=',i8)
 994 format(' t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
 995 format(' omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
@@ -1455,6 +1458,7 @@ subroutine read_ramses_new(repository)
     npart   = npart - nstar
     nbodies = npart
     write(errunit,*)'> Found ',npart,'non-stellar particles'
+    write(errunit,*)'> Found ',nstar,' star particles'
     write(errunit,*)'> Reading positions, velocities and masses...'
     
     allocate(pos_tmp(1:npart,1:ndim))
@@ -1495,6 +1499,7 @@ subroutine read_ramses_new(repository)
        read(1) llp(1:npart2)
        ! read all particle creation times if necessary
        tmpt = 0.0
+       ! read info relative to star particles
        if ((nstar .gt. 0) .or. (nsink .gt. 0)) then 
           read(1) tmpt(1:npart2)
 #ifdef METALS
@@ -1508,10 +1513,10 @@ subroutine read_ramses_new(repository)
        do ipar=1,npart2
           if (idp(ipar) .gt. 0.0 .and. tmpt(ipar) .eq. 0.0) then 
              ! put all positions between -0.5 and 0.5
-             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),4) - 0.5
+             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
              ! convert code units to km/s 
-             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),4)*scale_l/scale_t*1e-5
-             mass_tmp(idp(ipar))       = real(tmpm(ipar),4)
+             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1d-5
+             mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
              npart_tmp=npart_tmp+1
           end if
        end do
@@ -1544,7 +1549,7 @@ subroutine read_ramses_new(repository)
     write(errunit,*) '> particle mass (in M_sun)               = ',massres
 #ifdef RENORM
     massres = minval(mass)*mboxp*1d11/mtot
-    massp   = minval(mass)/real(mtot,4)
+    massp   = minval(mass)/real(mtot,8)
     write(errunit,*) '> particle mass (in M_sun) after renorm  = ',massres
 #endif
 #ifdef BIG_RUN
@@ -1561,7 +1566,8 @@ subroutine read_ramses_nnew(repository)
     implicit none
 
     character(len=*)            :: repository
-    integer(kind=4)             :: ndim,npart,idim,icpu,ipos,ncpu,i,ipar
+!!$    integer(kind=8)             :: npart
+    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar
     integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar
     integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
@@ -1578,7 +1584,7 @@ subroutine read_ramses_nnew(repository)
     logical                     :: ok
     real(kind=8),dimension(:,:),allocatable::pos_tmp,vel_tmp
     real(kind=8),dimension(:)  ,allocatable::mass_tmp
-    integer(kind=4)::npart_tmp
+    integer(kind=8)::npart_tmp
     
     ! NB: repository is directory containing output files
     ! e.g. /horizon1/teyssier/ramses_simu/boxlen100_n256/output_00001/
@@ -1618,13 +1624,14 @@ subroutine read_ramses_nnew(repository)
        read(10) aexp_ram,hexp
        read(10) dummy
        close(10)
-!!$       write(errunit,991) ncpu,ndim,nstep_coarse
-!!$       write(errunit,993) nlevelmax,ngridmax
-!!$       write(errunit,997) boxlen*scale_l
-!!$       write(errunit,994) tco,aexp_ram,hexp
-!!$       write(errunit,995) omega_m,omega_l,omega_k,omega_b
+       write(errunit,*), " > From AMR file:",trim(nomfich)
+       write(errunit,991) ncpu,ndim,nstep_coarse
+       write(errunit,993) nlevelmax,ngridmax
+       write(errunit,997) boxlen*scale_l
+       write(errunit,994) tco,aexp_ram,hexp
+       write(errunit,995) omega_m,omega_l,omega_k,omega_b
     end if
-991 format(' ncpu=',i6,' ndim=',i1,' nstep=',i6)
+991 format(' ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
 993 format(' nlevelmax=',i3,' ngridmax=',i8)
 994 format(' t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
 995 format(' omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
@@ -1705,6 +1712,7 @@ subroutine read_ramses_nnew(repository)
     npart   = npart - nstar
     nbodies = npart
     write(errunit,*)'> Found ',npart,'non-stellar particles'
+    write(errunit,*)'> Found ',nstar,' star particles'
     write(errunit,*)'> Reading positions, velocities and masses...'
     
     allocate(pos_tmp(1:npart,1:ndim))
@@ -1751,6 +1759,7 @@ subroutine read_ramses_nnew(repository)
 
        ! read all particle creation times if necessary
        tmpt = 0.0
+       ! read info relative to star particles
        if ((nstar .gt. 0) .or. (nsink .gt. 0)) then 
           read(1) tmpt(1:npart2)
 #ifdef METALS
@@ -1762,12 +1771,12 @@ subroutine read_ramses_nnew(repository)
        !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
        ! now sort DM particles in ascending id order and get rid of stars !!!
        do ipar=1,npart2
-          if (int(fam(ipar),4) .eq. 1) then 
+          if (int(fam(ipar),8) .eq. 1) then 
              ! put all positions between -0.5 and 0.5
-             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),4) - 0.5
+             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
              ! convert code units to km/s 
-             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),4)*scale_l/scale_t*1e-5
-             mass_tmp(idp(ipar))       = real(tmpm(ipar),4)
+             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1e-5
+             mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
              npart_tmp=npart_tmp+1
           end if
        end do
@@ -1800,7 +1809,7 @@ subroutine read_ramses_nnew(repository)
     write(errunit,*) '> particle mass (in M_sun)               = ',massres
 #ifdef RENORM
     massres = minval(mass)*mboxp*1d11/mtot
-    massp   = minval(mass)/real(mtot,4)
+    massp   = minval(mass)/real(mtot,8)
     write(errunit,*) '> particle mass (in M_sun) after renorm  = ',massres
 #endif
 #ifdef BIG_RUN
@@ -1843,6 +1852,47 @@ subroutine read_ramses_nnew(repository)
 
   end subroutine title
   
+  !***********************************************************************
+  subroutine title2(n,nchar)
+
+   implicit none
+
+   integer(kind=4) :: n
+   character*7     :: nchar
+   character*1     :: nchar1
+   character*2     :: nchar2
+   character*3     :: nchar3
+   character*4     :: nchar4
+   character*5     :: nchar5
+   character*6     :: nchar6
+   character*7     :: nchar7
+
+
+   if(n.ge.1000000)then
+      write(nchar7,'(i7)') n
+      nchar = nchar7
+   elseif(n.ge.100000)then
+      write(nchar6,'(i6)') n
+      nchar = '0'//nchar6
+   elseif(n.ge.10000)then
+      write(nchar5,'(i5)') n
+      nchar = '00'//nchar5
+   elseif(n.ge.1000)then
+      write(nchar4,'(i4)') n
+      nchar = '000'//nchar4
+   elseif(n.ge.100)then
+      write(nchar3,'(i3)') n
+      nchar = '0000'//nchar3
+   elseif(n.ge.10)then
+      write(nchar2,'(i2)') n
+      nchar = '00000'//nchar2
+   else
+      write(nchar1,'(i1)') n
+      nchar = '000000'//nchar1
+   endif
+
+ end subroutine title2
+ 
 
 !***********************************************************************
   subroutine write_tree_brick
@@ -1855,14 +1905,24 @@ subroutine read_ramses_nnew(repository)
  
     implicit none
 
-    integer(kind=4)                                         :: i,unitfile,start,j  
+    integer(kind=4)                                         :: i,unitfile,start,j,idim,ndim=3
+    character(LEN=5)                                        :: nchar
+    character(LEN=7)                                        :: ncharg
+    character(LEN=300)                                      :: nomfich
 #ifndef BIG_RUN
     character(len=len_trim(data_dir)+16)                    :: file
 #endif
     character(len=len_trim(data_dir)+len_trim(file_num)+11) :: filename
     integer(kind=4) ,allocatable                            :: members(:)
+    real(kind=8) ,allocatable                            :: mass_memb(:),mdump(:)
+    real(kind=8) ,allocatable                            :: pos_memb(:,:),vel_memb(:,:)
     logical                                                 :: done
     
+    if(dump_dms)then
+       nchar   = '00'//TRIM(file_num)
+       call system('mkdir HAL_'//TRIM(nchar))
+    endif
+
     done = .false.
 #ifndef BIG_RUN
     if (write_resim_masses) then 
@@ -1877,9 +1937,9 @@ subroutine read_ramses_nnew(repository)
 #endif
 
     if(.not.fsub) then
-       write(filename,'(a,a,a3)') trim(data_dir),'tree_brick_',file_num
+       write(filename,'(a,a,a5)') trim(data_dir),'tree_brick_',file_num
     else
-       write(filename,'(a,a,a3)') trim(data_dir),'tree_bricks',file_num
+       write(filename,'(a,a,a5)') trim(data_dir),'tree_bricks',file_num
     end if
     unitfile = 44
     write(errunit,*)
@@ -1894,14 +1954,52 @@ subroutine read_ramses_nnew(repository)
     do i=1,nb_of_halos + nb_of_subhalos
        ! write list of particles in each halo
        allocate(members(1:nb_of_parts(i)))
+       if(dump_dms)then
+         allocate(mass_memb(1:nb_of_parts(i)),pos_memb(1:nb_of_parts(i),1:3),vel_memb(1:nb_of_parts(i),1:3) &
+              &,mdump(1:nb_of_parts(i)))
+      endif
        start = first_part(i)
        do j =1,nb_of_parts(i)            
           members(j) = start
+          if(dump_dms)then
+            mass_memb (j)=mass (start)
+            pos_memb(j,1)=pos(start,1)
+            pos_memb(j,2)=pos(start,2)
+            pos_memb(j,3)=pos(start,3)
+            vel_memb(j,1)=vel(start,1)
+            vel_memb(j,2)=vel(start,2)
+            vel_memb(j,3)=vel(start,3)
+         endif
           start = linked_list(start)
-
        end do
        write(unitfile) nb_of_parts(i)
        write(unitfile) members
+
+       if(dump_dms)then
+         call title2(liste_halos(i)%my_number,ncharg)
+         nomfich='HAL_'//TRIM(nchar)//'/halo_dms_'//TRIM(ncharg)
+         open(unit=9,file=nomfich,form='unformatted')
+         write(9)liste_halos(i)%my_number
+         write(9)liste_halos(i)%level
+         write(9)dble(liste_halos(i)%m)
+         write(9)dble(liste_halos(i)%p%x),dble(liste_halos(i)%p%y),dble(liste_halos(i)%p%z)
+         write(9)dble(liste_halos(i)%v%x),dble(liste_halos(i)%v%y),dble(liste_halos(i)%v%z)
+         write(9)dble(liste_halos(i)%L%x),dble(liste_halos(i)%L%y),dble(liste_halos(i)%L%z)
+         write(9)nb_of_parts(i)
+         do idim=1,ndim
+            mdump(1:nb_of_parts(i))=pos_memb(1:nb_of_parts(i),idim)
+            write(9)dble(mdump)
+         enddo
+         do idim=1,ndim
+            mdump(1:nb_of_parts(i))=vel_memb(1:nb_of_parts(i),idim)
+            write(9)dble(mdump)
+         enddo
+         write(9)dble(mass_memb)
+         write(9)members
+         close(9)
+         deallocate(mass_memb,pos_memb,vel_memb,mdump)
+     endif
+
        deallocate(members)
        ! write each halo properties
        call write_halo(liste_halos(i),unitfile)         
@@ -1939,6 +2037,7 @@ subroutine read_ramses_nnew(repository)
     write(unitfile) h%r, h%sh%a, h%sh%b, h%sh%c
     write(unitfile) h%ek,h%ep,h%et
     write(unitfile) h%spin
+    write(unitfile) h%sigma
     write(unitfile) h%datas%rvir,h%datas%mvir,h%datas%tvir,h%datas%cvel
     write(unitfile) h%halo_profile%rho_0,h%halo_profile%r_c
 
@@ -1948,10 +2047,10 @@ subroutine read_ramses_nnew(repository)
 
   !***********************************************************************
   subroutine read_last_brick(filelast) 
-
+    ! only used in BHM method
     implicit none
     integer(kind=4) :: idummy,nh_old,nsub_old,i,npstruct,j
-    real(kind=4)    :: rdummy
+    real(kind=8)    :: rdummy
     integer(kind=4),allocatable :: members(:) 
 
     character(len=14) ::filelast
@@ -1999,10 +2098,10 @@ subroutine read_ramses_nnew(repository)
 
   !***********************************************************************
   subroutine read_halo(unitfile,ih) 
-
+    ! only used in BHM method
     implicit none
     integer(kind=4) :: idummy,unitfile,ih
-    real(kind=4)    :: rdummy
+    real(kind=8)    :: rdummy
 
     read(unitfile) idummy                               !h%my_number
     read(unitfile) idummy                               !h%my_timestep 

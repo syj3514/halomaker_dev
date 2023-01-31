@@ -7,16 +7,16 @@ subroutine qromo(func,omm,oml,a,b,ss,choose)
 
   integer(kind=4),parameter :: jmax=14,k=5,km=k-1,jmaxp=jmax+1
   integer(kind=4)           :: j
-  real(kind=4),parameter    :: eps=1e-6
-  real(kind=4)              :: s(jmaxp),h(jmaxp),a,b,ss,func,dss,omm,oml
+  real(kind=8),parameter    :: eps=1e-6
+  real(kind=8)              :: s(jmaxp),h(jmaxp),a,b,ss,func,dss,omm,oml
   external choose      
 
-  h(1) = real(1,4)
+  h(1) = real(1,8)
 
   do j = 1,jmax
      call choose(func,omm,oml,a,b,s(j),j)
      if (j .ge. k) then
-        call polint(h(j-km),s(j-km),k,real(0,4),ss,dss)
+        call polint(h(j-km),s(j-km),k,real(0,8),ss,dss)
         if (abs(dss) .lt. eps*abs(ss)) return
      endif
      s(j+1) = s(j)
@@ -34,8 +34,8 @@ subroutine polint(xa,ya,n,x,y,dy)
 
   integer(kind=4),parameter :: nmax=10
   integer(kind=4)           :: i,m,n,ns  
-  real(kind=4)              :: xa(n),ya(n),c(nmax),d(nmax),x,y,dif,dift
-  real(kind=4)              :: ho,hpa,den,w,dy
+  real(kind=8)              :: xa(n),ya(n),c(nmax),d(nmax),x,y,dif,dift
+  real(kind=8)              :: ho,hpa,den,w,dy
 
   ns  = 1
   dif = abs(x-xa(1))
@@ -80,7 +80,7 @@ subroutine midpnt(func,omm,oml,a,b,s,n)
 
   implicit none
 
-  real(kind=4)    ::  func,a,b,s,x,ddel,del,sum,omm,oml
+  real(kind=8)    ::  func,a,b,s,x,ddel,del,sum,omm,oml
   integer(kind=4) ::  n,tnm,it,j
   save it
   external func
@@ -114,7 +114,7 @@ subroutine locate(xx,n,x,j)
   implicit none
 
   integer(kind=4) ::  n
-  real(kind=4)    ::  xx(n),x
+  real(kind=8)    ::  xx(n),x
   integer(kind=4) ::  j,jl,ju,jm
 
   jl = 0
@@ -140,9 +140,9 @@ subroutine jacobi(a,np,d,v,nrot)
 
   integer(kind=4)           :: np,nrot
   integer(kind=4),parameter :: nmax = 500
-  real(kind=4)              :: a(np,np),d(np),v(np,np)
+  real(kind=8)              :: a(np,np),d(np),v(np,np)
   integer(kind=4)           :: i,ip,iq,j
-  real(kind=4)              :: c,g,h,s,sm,t,tau,theta,tresh,b(nmax),z(nmax)
+  real(kind=8)              :: c,g,h,s,sm,t,tau,theta,tresh,b(nmax),z(nmax)
 
   v = 0.
   do ip = 1,np
@@ -237,10 +237,10 @@ subroutine indexx(n,arr,indx)
   implicit none
 
   integer(kind=4)           :: n,indx(n)
-  real(kind=4)              :: arr(n)
+  real(kind=8)              :: arr(n)
   integer(kind=4),parameter :: m=7,nstack=50
   integer(kind=4)           :: i,indxt,ir,itemp,j,jstack,k,l,istack(nstack)
-  real(kind=4)              :: a
+  real(kind=8)              :: a
 
   do j = 1,n
      indx(j) = j
@@ -323,9 +323,9 @@ function rf(x,y,z)
 
   implicit none 
 
-  real(kind=4)           :: rf,x,y,z
-  real(kind=4),parameter :: errtol=.08,tiny=1.5e-38,big=3.e37,third=1./3.,c1=1./24.,c2=.1,c3=3./44.,c4=1./14.
-  real(kind=4)           :: alamb,ave,delx,dely,delz,e2,e3,sqrtx,sqrty,sqrtz,xt,yt,zt
+  real(kind=8)           :: rf,x,y,z
+  real(kind=8),parameter :: errtol=.08,tiny=1.5e-38,big=3.e37,third=1./3.,c1=1./24.,c2=.1,c3=3./44.,c4=1./14.
+  real(kind=8)           :: alamb,ave,delx,dely,delz,e2,e3,sqrtx,sqrty,sqrtz,xt,yt,zt
 
   if (min(x,y,z) < 0.0 .or. min(x+y,x+z,y+z) < tiny .or. max(x,y,z) > big) stop 'invalid arguments in rf'
 
@@ -367,8 +367,8 @@ function cubic(a1,a2,a3,a4)
 
   implicit none
 
-  real(kind=4) :: a1,a2,a3,a4,cubic
-  real(kind=4) :: a,b,d,r,theta,pi,ar,ai,y,y1,y2,y3,p,q
+  real(kind=8) :: a1,a2,a3,a4,cubic
+  real(kind=8) :: a,b,d,r,theta,pi,ar,ai,y,y1,y2,y3,p,q
 
   if (a1 .eq. 0.0) then
      stop '> ERROR: Quadratic/linear equation passed to cubic function'
@@ -500,7 +500,7 @@ end subroutine int_indexx
 FUNCTION ran2(idum)
 
   integer :: idum,IM1,IM2,IMM1,IA1,IA2,IQ1,IQ2,IR1,IR2,NTAB,NDIV
-  real(kind=4) :: ran2,AM,EPS,RNMX
+  real(kind=8) :: ran2,AM,EPS,RNMX
   parameter (IM1=2147483563,IM2=2147483399,AM=1./IM1,IMM1=IM1-1, &
  &   IA1=40014,IA2=40692,IQ1=53668,IQ2=52774,IR1=12211,IR2=3791, &
  &   NTAB=32,NDIV=1+IMM1/NTAB,EPS=1.2e-7,RNMX=1.-EPS)

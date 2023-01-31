@@ -314,6 +314,8 @@
 module neiKDtree
   
   use halo_defs
+  integer::ncall         !YDdebug
+  integer::icolor_select !YDdebug
   contains
 
 !=======================================================================
@@ -513,7 +515,7 @@ subroutine select_with_DP_method
   integer(kind=4) :: inodetmp, imother, istruct 
   integer(kind=4) :: nb_halos, nb_sub
   integer(kind=4) :: mostdenssub(nnodes), node_to_struct(nnodes)
-  real(kind=4)    :: maxdenssub(nnodes)
+  real(kind=8)    :: maxdenssub(nnodes)
 
   if(verbose) write(errunit,*) 'Using DP method'
 
@@ -636,16 +638,16 @@ subroutine select_with_DP_method
 
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
-     open(unit=12,form='formatted',status='unknown',file='struct_tree.dat')
+     open(unit=120,form='formatted',status='unknown',file='struct_tree.dat')
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
-           write(12,*) '---------'
-           write(12,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')                & 
+           write(120,*) '---------'
+           write(120,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')                & 
                 ' halo:',istruct, 'first_child:',first_daughter(istruct), &
                 'sister:', first_sister(istruct) 
            isub = first_daughter(istruct)
            do while(isub.gt.0)
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
                    ' sub:',isub, 'mother:', mother(isub), 'first_child:', &
                    first_daughter(isub), 'sister:', first_sister(isub)
               isub = first_sister(isub)
@@ -653,11 +655,11 @@ subroutine select_with_DP_method
         else
            isub = first_daughter(istruct)
            if(isub.ne.0) then
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
                    ' sub:',istruct, 'mother:', mother(istruct), 'first_child:',&
                    first_daughter(istruct), 'sister:', first_sister(istruct)
               do while(isub.gt.0)
-                 write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')   &
+                 write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')   &
                       ' sub:',isub, 'mother:', mother(isub), 'first_child:',   &
                       first_daughter(isub), 'sister:', first_sister(isub)
                  isub = first_sister(isub)
@@ -665,7 +667,7 @@ subroutine select_with_DP_method
            end if
         end if
      end do
-     close(12)
+     close(120)
   end if
 
   nb_of_halos    = nb_halos
@@ -686,8 +688,8 @@ subroutine select_with_MS_method
   integer(kind=4) :: imother,istruct 
   integer(kind=4) :: nb_halos,nb_sub
   integer(kind=4) :: mostmasssub(nnodes),node_to_struct(nnodes)
-  real(kind=4)    :: maxmasssub,mass_acc
-!  real(kind=4)    : masstest
+  real(kind=8)    :: maxmasssub,mass_acc
+!  real(kind=8)    : masstest
   integer(kind=4), allocatable :: npartcheck(:)
 
   mass_acc = 1.0e-2
@@ -874,15 +876,15 @@ subroutine select_with_MS_method
 
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
-     open(unit=12,form='formatted',status='unknown',file='struct_tree.dat')
+     open(unit=120,form='formatted',status='unknown',file='struct_tree.dat')
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
-           write(12,*) '---------'
-           write(12,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') ' halo:',istruct,&
+           write(120,*) '---------'
+           write(120,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') ' halo:',istruct,&
                 'first_child:',first_daughter(istruct), 'sister:', first_sister(istruct) 
            isub = first_daughter(istruct)
            do while(isub.gt.0)
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
                    ' sub:',isub, 'mother:', mother(isub), 'first_child:', &
                    first_daughter(isub),'sister:', first_sister(isub)
               isub = first_sister(isub)
@@ -890,11 +892,11 @@ subroutine select_with_MS_method
         else
            isub = first_daughter(istruct)
            if(isub.ne.0) then
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
                    ' sub:',istruct, 'mother:', mother(istruct), 'first_child:',&
                    first_daughter(istruct), 'sister:', first_sister(istruct)
               do while(isub.gt.0)
-                 write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')   &
+                 write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')   &
                       ' sub:',isub, 'mother:', mother(isub), 'first_child:',   &
                       first_daughter(isub), 'sister:', first_sister(isub)
                  isub = first_sister(isub)
@@ -902,7 +904,7 @@ subroutine select_with_MS_method
            end if
         end if
      end do
-     close(12)
+     close(120)
   end if
 
   nb_of_halos    = nb_halos
@@ -925,8 +927,8 @@ subroutine select_with_BH_method
   integer(kind=4) :: ip
   integer(kind=4) :: n_removed, node_to_struct(nnodes)
   integer(kind=4) :: subprog,prog,rsubprog,n_extrasub
-  real(kind=4)    :: mass_acc,masssubmax
-!  real(kind=4)    :: masstest
+  real(kind=8)    :: mass_acc,masssubmax
+!  real(kind=8)    :: masstest
   integer(kind=4), allocatable :: npartcheck(:)
   character(len=20) :: filelast
  
@@ -945,7 +947,7 @@ subroutine select_with_BH_method
         if(verbose) write(errunit,*) '> done returning'
         return
      else
-        write(filelast,'(a11,i3.3)') 'tree_bricks',numstep - 1
+        write(filelast,'(a11,i5.5)') 'tree_bricks',numstep - 1
         call read_last_brick(filelast)
      end if
   end if
@@ -1215,15 +1217,15 @@ subroutine select_with_BH_method
 
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
-     open(unit=12,form='formatted',status='unknown',file='struct_tree_BHM.dat')
+     open(unit=120,form='formatted',status='unknown',file='struct_tree_BHM.dat')
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
-           write(12,*) '---------'
-           write(12,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') ' halo:',istruct, &
+           write(120,*) '---------'
+           write(120,'(a6,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') ' halo:',istruct, &
                 'first_child:',first_daughter(istruct), 'sister:', first_sister(istruct) 
            isub = first_daughter(istruct)
            do while(isub.gt.0)
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)') &
                    ' sub:',isub, 'mother:', mother(isub), 'first_child:', &
                    first_daughter(isub), 'sister:', first_sister(isub)
               isub = first_sister(isub)
@@ -1231,11 +1233,11 @@ subroutine select_with_BH_method
         else
            isub = first_daughter(istruct)
            if(isub.ne.0) then
-              write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
+              write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')      &
                    ' sub:',istruct, 'mother:', mother(istruct), 'first_child:',&
                    first_daughter(istruct), 'sister:', first_sister(istruct)
               do while(isub.gt.0)
-                 write(12,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')    &
+                 write(120,'(a5,1x,i6,2x,a7,1x,i6,2x,a12,1x,i6,2x,a7,1x,i6)')    &
                       ' sub:',isub, 'mother:', mother(isub), 'first_child:',    &
                       first_daughter(isub), 'sister:', first_sister(isub)
                  isub = first_sister(isub)
@@ -1243,7 +1245,7 @@ subroutine select_with_BH_method
            end if
         end if
      end do
-     close(12)
+     close(120)
   end if
 
   deallocate(removesub)
@@ -1397,7 +1399,7 @@ subroutine compute_mean_density_and_np
   implicit none
 
   integer(kind=4)                     :: ipar
-  real(kind=4), dimension(0:nvoisins) :: dist2
+  real(kind=8), dimension(0:nvoisins) :: dist2
   integer, dimension(nvoisins)        :: iparnei
   real(kind=8)                        :: densav
 
@@ -1443,7 +1445,7 @@ subroutine find_local_maxima
 
   integer(kind=4)             :: ipar,idist,iparid,iparsel,igroup,nmembmax,nmembtot
   integer(kind=4),allocatable :: nmemb(:)
-  real(kind=4)                :: denstest
+  real(kind=8)                :: denstest
 
   if (verbose) write(errunit,*) 'Now Find local maxima...'
 
@@ -1601,27 +1603,26 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
   implicit none
   integer(kind=4)              :: inode,igr1,igr2
   real(kind=8)                 :: rhot
-  integer(kind=4)              :: icolor_select,igroup,icolor,igr,igr_eff
+  integer(kind=4)              :: igroup,icolor,igr,igr_eff
   integer(kind=4)              :: inc_color_tot,inode1,mass_loc,masstmp,igroupref
   integer(kind=4)              :: inodeout,igr1out,igr2out,isisters,nsisters
   integer(kind=4)              :: mass_comp,icolor_ref
   real(kind=8)                 :: posg(3),posgtmp(3),posref(3),rhotout,rsquaretmp,rsquareg
   real(kind=8)                 :: densmoyg,densmoytmp
   real(kind=8)                 :: densmoy_comp_max,truemass,truemasstmp
-  real(kind=4)                 :: posfin(3)
-  real(kind=4)                 :: densmaxgroup
+  real(kind=8)                 :: posfin(3)
+  real(kind=8)                 :: densmaxgroup
   integer(kind=4), allocatable :: igrpos(:),igrinc(:)
   integer(kind=4), allocatable :: igrposnew(:)
   integer(kind=4), allocatable :: massg(:)
   real(kind=8),  allocatable   :: truemassg(:)
-  real(kind=4),  allocatable   :: densmaxg(:)
+  real(kind=8),  allocatable   :: densmaxg(:)
   real(kind=8),  allocatable   :: densmoy_comp_maxg(:)
   integer(kind=4), allocatable :: mass_compg(:)
   real(kind=8),  allocatable   :: posgg(:,:)
   real(kind=8),  allocatable   :: rsquare(:)
   real(kind=8),  allocatable   :: densmoy(:)
   logical, allocatable         :: ifok(:)  
-
 
   color(igr1:igr2)=0
 ! Percolate the groups
@@ -1630,7 +1631,10 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
      igroup=idgroup(igr)
      if (color(igr).eq.0) then
         icolor_select=icolor_select+1
-        call do_colorize(icolor_select,igroup,igr,rhot)
+!!$        call do_colorize(icolor_select,igroup,igr,rhot)
+        ncall=0                                               !YDdebug
+        call do_colorize(igroup,igr,rhot) !YDdebug
+        !write(errunit,'(A,3I8,e10.2,I8)')'End of do_colorize',icolor_select,igroup,igr,rhot,ncall
      endif
   enddo
 
@@ -1893,7 +1897,7 @@ subroutine treat_particles(igroup,rhot,posg,imass,igroupref,posref, &
   real(kind=8)    :: rhot
   real(kind=8)    :: posg(3),posref(3)
   real(kind=8)    :: posdiffx,posdiffy,posdiffz,rsquare,densmoy,truemass,xmasspart
-  real(kind=4)    :: densmax,densmin
+  real(kind=8)    :: densmax,densmin
   integer(kind=4) :: imass,ipar,iparold,igroup,igroupref
   logical         :: first_good
 
@@ -1969,14 +1973,17 @@ subroutine treat_particles(igroup,rhot,posg,imass,igroupref,posref, &
 end subroutine treat_particles
 
 !=======================================================================
-recursive subroutine do_colorize(icolor_select,igroup,igr,rhot)
+!!$recursive subroutine do_colorize(icolor_select,igroup,igr,rhot)
+recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
 !=======================================================================
 
   implicit none
-  integer(kind=4) :: icolor_select,igroup,igr
+  integer(kind=4) :: igroup,igr
   integer(kind=4) :: ineig,igroup2,igr2,neig
   real(kind=8)  :: rhot  
 
+  ncall=ncall+1
+!!$  write(errunit,'(A,3I8,e10.2,I8)')'do_colorize',icolor_select,igroup,igr,rhot,ncall
   color(igr)=icolor_select
   neig=group(igroup)%nhnei
   do ineig=1,group(igroup)%nhnei
@@ -1985,7 +1992,8 @@ recursive subroutine do_colorize(icolor_select,igroup,igr,rhot)
         igroup2=group(igroup)%isad_gr(ineig)
         igr2=igroupid(igroup2)
         if (color(igr2).eq.0) then
-           call do_colorize(icolor_select,igroup2,igr2,rhot) 
+!!$           call do_colorize(icolor_select,igroup2,igr2,rhot)
+           call do_colorize(igroup2,igr2,rhot) !YDdebug
         elseif (color(igr2).ne.icolor_select) then
            write(errunit,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
            write(errunit,*) 'The connections are not symmetric.'
@@ -2012,11 +2020,11 @@ subroutine compute_saddle_list
   integer(kind=4) :: ipar1,ipar2,igroup2,ineig,idist,igroup1,ineig2
   integer(kind=4) :: neig,ineigal,in1,in2,idestroy,icon_count
   integer(kind=4) :: i
-  real(kind=4)  :: density1,density2,rho_sad12
+  real(kind=8)  :: density1,density2,rho_sad12
   logical :: exist
   logical, allocatable :: touch(:)
   integer, allocatable :: listg(:)
-  real(kind=4),  allocatable :: rho_sad(:)  
+  real(kind=8),  allocatable :: rho_sad(:)  
   integer, allocatable :: isad(:)
   integer, allocatable :: indx(:)
 
@@ -2218,10 +2226,10 @@ subroutine compute_density(ipar,dist2,iparnei)
 !=======================================================================
 
   implicit none
-  real(kind=4)          :: dist2(0:nvoisins)
+  real(kind=8)          :: dist2(0:nvoisins)
   integer(kind=4)       :: iparnei(nvoisins)
-  real(kind=4)          :: r,unsr,contrib
-  real(kind=4),external :: spline
+  real(kind=8)          :: r,unsr,contrib
+  real(kind=8),external :: spline
   integer(kind=4)       :: idist,ipar
 
   r=sqrt(dist2(nvoisins))*0.5
@@ -2254,9 +2262,9 @@ subroutine find_nearest_parts(ipar,dist2,iparnei)
   implicit none
 
   integer(kind=4) :: ipar,idist,icell_identity,inccellpart
-  real(kind=4)    :: dist2(0:nvoisins)
+  real(kind=8)    :: dist2(0:nvoisins)
   integer(kind=4) :: iparnei(nvoisins)
-  real(kind=4)    :: poshere(1:3)
+  real(kind=8)    :: poshere(1:3)
 
   poshere(1:3)=pos(ipar,1:3)
   dist2(0)=0.
@@ -2273,33 +2281,43 @@ end subroutine find_nearest_parts
 recursive subroutine walk_tree(icellidin,poshere,dist2,    &
  &                   iparid,inccellpart,iparnei)
 !=======================================================================
+!The subroutine 
+!calculates the distances between the particle and cells (or the particles within cells),
+!stores the closest cells/particles in `discell2` and `icid` arrays, and
+!updates `dist2` and `iparnei` arrays with the closest particles.
+!The subroutine recursively calls itself with the children cells of the current cell until it reaches the leaf cells that contain particles.
+!The algorithm is an implementation of a tree structure, where cells are nodes and the particles are leaves.
+!
+! - by ChatGPT Jan 9
   implicit none
 
 
   integer(kind=4) :: icellidin,icell_identity,iparid,inccellpart,ic,iparcell
-  real(kind=4)    :: poshere(3),dist2(0:nvoisins)
-  real(kind=4)    :: dx,dy,dz,distance2,sc
+  real(kind=8)    :: poshere(3),dist2(0:nvoisins)
+  real(kind=8)    :: dx,dy,dz,distance2,sc
   integer(kind=4) :: idist,inc
   integer(kind=4) :: icellid_out
-  real(kind=4)    :: discell2(0:8)
+  real(kind=8)    :: discell2(0:8)
   integer(kind=4) :: iparnei(nvoisins)
   integer(kind=4) :: icid(8)
 
   integer(kind=4) :: i,npart_pos_this_node
-  real(kind=4)    :: distance2p
+  real(kind=8)    :: distance2p
 
   icell_identity=firstchild(icellidin)
   inc=1
   discell2(0)=0
-  discell2(1:8)=1.e30
+  discell2(1:8)=1.d30
+  ! Until icell_identity==0: (Final leaf of tree)
+  ! Calc distance (poshere <-> cells)
   do while (icell_identity.ne.0)
      sc=size_cell(icell_identity)
      dx=abs(pos_cell(1,icell_identity)-poshere(1))
-     dx=max(0.,min(dx,real(xlong,4)-dx)-sc)
+     dx=max(0.,min(dx,real(xlong,8)-dx)-sc)
      dy=abs(pos_cell(2,icell_identity)-poshere(2))
-     dy=max(0.,min(dy,real(ylong,4)-dy)-sc)
+     dy=max(0.,min(dy,real(ylong,8)-dy)-sc)
      dz=abs(pos_cell(3,icell_identity)-poshere(3))
-     dz=max(0.,min(dz,real(zlong,4)-dz)-sc)
+     dz=max(0.,min(dz,real(zlong,8)-dz)-sc)
      distance2=dx**2+dy**2+dz**2
      if (distance2.lt.dist2(nvoisins)) then
         idist=inc-1
@@ -2315,6 +2333,8 @@ recursive subroutine walk_tree(icellidin,poshere,dist2,    &
      icell_identity=sister(icell_identity)
   enddo
   inccellpart=inccellpart+inc-1
+  ! Loop for counted cells,
+  ! Update the closest particle ID(in iparnei) and the distance to that part(in dist2)
   do ic=1,inc-1
      icellid_out=icid(ic)
      if (firstchild(icellid_out) < 0) then
@@ -2323,11 +2343,11 @@ recursive subroutine walk_tree(icellidin,poshere,dist2,    &
            do i=npart_pos_this_node+1,npart_pos_this_node+mass_cell(icellid_out)
               iparcell=idpart(i)
               dx=abs(pos(iparcell,1)-poshere(1))
-              dx=max(0.,min(dx,real(xlong,4)-dx))
+              dx=max(0.,min(dx,real(xlong,8)-dx))
               dy=abs(pos(iparcell,2)-poshere(2))
-              dy=max(0.,min(dy,real(ylong,4)-dy))
+              dy=max(0.,min(dy,real(ylong,8)-dy))
               dz=abs(pos(iparcell,3)-poshere(3))
-              dz=max(0.,min(dz,real(zlong,4)-dz))
+              dz=max(0.,min(dz,real(zlong,8)-dz))
               distance2p=dx**2+dy**2+dz**2
               if (distance2p .lt. dist2(nvoisins)) then 
                  if (iparcell.ne.iparid) then
@@ -2357,7 +2377,7 @@ subroutine create_tree_structure
   integer(kind=4) :: nlevel,inccell,idmother,ipar
   integer(kind=4) :: npart_this_node,npart_pos_this_node
   integer(kind=4) :: ncell
-  real(kind=4)    :: pos_this_node(3)
+  real(kind=8)    :: pos_this_node(3)
 
   if (verbose) write(errunit,*) 'Create tree structure...'
 
@@ -2438,18 +2458,18 @@ recursive subroutine create_KDtree(nlevel,pos_this_node,npart_this_node, &
    implicit none
 
    integer(kind=4)           :: nlevel,npart_pos_this_node,npart_this_node
-   real(kind=4)              :: pos_ref(3,0:7)
-   real(kind=4)              :: pos_this_node(3)   
+   real(kind=8)              :: pos_ref(3,0:7)
+   real(kind=8)              :: pos_this_node(3)   
    integer(kind=4)           :: ipar,icid,j,inccell,nlevel_out
    integer(kind=4), external :: icellid
    integer(kind=4)           :: npart_pos_this_node_out,npart_this_node_out
    integer(kind=4)           :: incsubcell(0:7),nsubcell(0:7)
-   real(kind=4)              :: xtest(3),pos_this_node_out(3)
+   real(kind=8)              :: xtest(3),pos_this_node_out(3)
    integer(kind=4)           :: idmother,idmother_out
 
-   integer(kind=4)           :: ncellmx_old
+   integer(kind=8)           :: ncellmx_old
    integer, allocatable      :: mass_cell_tmp(:),sister_tmp(:),firstchild_tmp(:)
-   real(kind=4), allocatable :: size_cell_tmp(:),pos_cell_tmp(:,:)
+   real(kind=8), allocatable :: size_cell_tmp(:),pos_cell_tmp(:,:)
 
 !  pos_ref : an array used to find positions of the 8 subcells in this
 !           node.
@@ -2572,14 +2592,14 @@ subroutine remove_degenerate_particles
 !=======================================================================
 
   implicit none
-  real(kind=4), parameter :: accurac=1.e-6
+  real(kind=8), parameter :: accurac=1.d-6
 
   integer, allocatable, dimension(:) :: idgene
-  real(kind=4),allocatable, dimension(:) :: tmp
-  real(kind=4),allocatable, dimension(:,:) :: possav
+  real(kind=8),allocatable, dimension(:) :: tmp
+  real(kind=8),allocatable, dimension(:,:) :: possav
   logical,allocatable,dimension(:) :: move
-  real(kind=4) :: xref,tolerance,tolerance2,phi,costeta,teta,sinteta
-  real(kind=4) :: ran2
+  real(kind=8) :: xref,tolerance,tolerance2,phi,costeta,teta,sinteta
+  real(kind=8) :: ran2
   logical :: doneiter,done
   integer(kind=4) :: i,niter,j,ipar,jpar,idd,jdd,incdege
   integer(kind=4) :: idum
@@ -2691,7 +2711,7 @@ end module neiKDtree
 function spline(x)
 !=======================================================================
   implicit none
-  real(kind=4) :: spline,x
+  real(kind=8) :: spline,x
 
   if (x.le.1.) then
      spline=1.-1.5*x**2+0.75*x**3
@@ -2730,7 +2750,7 @@ function icellid(xtest)
 !=======================================================================
    implicit none
    integer(kind=4) :: icellid,j,icellid3d(3)
-   real(kind=4) :: xtest(3)
+   real(kind=8) :: xtest(3)
    do j=1,3
       if (xtest(j).ge.0) then
          icellid3d(j)=1

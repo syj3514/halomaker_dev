@@ -35,6 +35,9 @@ program HaloMaker
   ! loop over snapshots
   do numero_step=1,nsteps
      call new_step
+     write(errunit,*)numero_step,' of ',nsteps
+     write(errunit,*)
+     write(errunit,*)
   end do
 
   write(errunit,*)
