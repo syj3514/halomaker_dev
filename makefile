@@ -82,6 +82,8 @@ clean:
 	rm -f *~
 	rm -f fort.*
 	rm -f nohup.out
+	rm -f *.i90
+	rm -f HaloMaker
 
 HaloMaker:  halo_defs.o num_rec.o input_output.o fof_mod.o compute_neiKDtree_mod.o compute_halo_props.o  HaloMaker.o
 	${F90C} ${FFLAGS} ${LIBS}  halo_defs.o num_rec.o input_output.o fof_mod.o compute_neiKDtree_mod.o compute_halo_props.o HaloMaker.o -o HaloMaker 
