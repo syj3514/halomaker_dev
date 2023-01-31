@@ -245,9 +245,6 @@ contains
       if(allocated(pos)) deallocate(pos)
       if(allocated(vel)) deallocate(vel)
       if(allocated(mass)) deallocate(mass)
-      if(allocated(age_st)) deallocate(age_st)
-      if(allocated(met_st)) deallocate(met_st)
-      if(allocated(chem_st)) deallocate(chem_st)
       if(allocated(liste_parts)) deallocate(liste_parts)
       if(allocated(liste_halos)) deallocate(liste_halos)
       return
@@ -1344,7 +1341,7 @@ contains
        call compute_halo_profile(h)
     else
        write(*,*) 'halo bugged (ID, Mvir, Rvir)',h%my_number,mvir,rvir
-       write(*,*) 'at 'h%p%x,h%p%y,h%p%z
+       write(*,*) 'at ',h%p%x,h%p%y,h%p%z
        stop
     endif
 
