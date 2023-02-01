@@ -166,6 +166,7 @@ module halo_defs
 
    type supernode
       sequence
+      integer(kind=4) :: mass
       integer(kind=4) :: level
       integer(kind=4) :: mother
       integer(kind=4) :: firstchild
@@ -175,7 +176,6 @@ module halo_defs
       real(kind=8)    :: density
       real(kind=8)    :: densmax
       real(kind=8)    :: radius
-      integer(kind=4) :: mass
       real(kind=8)    :: truemass
       real(kind=8)    :: position(3)
    end type supernode
