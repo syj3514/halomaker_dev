@@ -1988,13 +1988,13 @@ subroutine read_ramses_nnew(repository)
          write(9)nb_of_parts(i)
          do idim=1,ndim
             mdump(1:nb_of_parts(i))=pos_memb(1:nb_of_parts(i),idim)
-            write(9)dble(mdump)
+            write(9) mdump
          enddo
          do idim=1,ndim
             mdump(1:nb_of_parts(i))=vel_memb(1:nb_of_parts(i),idim)
-            write(9)dble(mdump)
+            write(9) mdump
          enddo
-         write(9)dble(mass_memb)
+         write(9) mass_memb
          write(9)members
          close(9)
          deallocate(mass_memb,pos_memb,vel_memb,mdump)
