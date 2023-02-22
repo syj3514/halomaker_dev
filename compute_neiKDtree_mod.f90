@@ -931,12 +931,18 @@ subroutine select_with_BH_method
 !  real(kind=8)    :: masstest
   integer(kind=4), allocatable :: npartcheck(:)
   character(len=20) :: filelast
+  logical           :: ok ! TEST LINE
  
   mass_acc = 1.0e-2
 
   if(numero_step == 1) then
      allocate(ex_liste_parts(nbodies))
-     if(numstep.eq.1) then
+     write(filelast,'(a11,i5.5)') 'tree_bricks',numstep - 1 ! TEST LINE
+     inquire(file=filelast,exist=ok) ! TEST LINE
+     if(ok) then ! TEST LINE
+        call read_last_brick(filelast) ! TEST LINE
+     else ! TEST LINE
+   !   if(numstep.eq.1) then
         if(verbose) write(errunit,*) '> using MS method for the first step'
         call select_with_MS_method
         if(verbose) write(errunit,*) '> done saving liste_part and nb_of_struct, exlevel'
@@ -946,9 +952,9 @@ subroutine select_with_BH_method
         ex_level         = level
         if(verbose) write(errunit,*) '> done returning'
         return
-     else
-        write(filelast,'(a11,i5.5)') 'tree_bricks',numstep - 1
-        call read_last_brick(filelast)
+   !   else
+   !      write(filelast,'(a11,i5.5)') 'tree_bricks',numstep - 1
+   !      call read_last_brick(filelast)
      end if
   end if
 
@@ -1531,7 +1537,8 @@ subroutine create_group_tree
 
   implicit none
 
-  integer(kind=4) :: inode,mass_loc,masstmp,igroup,igr1,igr2,igroupref
+  integer(kind=4) :: mass_loc,masstmp,igroupref
+  integer(kind=8) :: igroup,igr1,igr2,inode
   real(kind=8)    :: rhot,posg(3),posref(3),rsquare,densmoy,truemass,truemasstmp
 
   if (verbose) write(errunit,*) 'Create the tree of structures of structures'
@@ -1601,11 +1608,12 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
 !=======================================================================
 
   implicit none
-  integer(kind=4)              :: inode,igr1,igr2
+  integer(kind=8)              :: inode
   real(kind=8)                 :: rhot
-  integer(kind=4)              :: igroup,icolor,igr,igr_eff
+  integer(kind=4)              :: icolor,igr_eff
+  integer(kind=8)              :: igroup, igr,igr1,igr2
   integer(kind=4)              :: inc_color_tot,inode1,mass_loc,masstmp,igroupref
-  integer(kind=4)              :: inodeout,igr1out,igr2out,isisters,nsisters
+  integer(kind=8)              :: inodeout,igr1out,igr2out,isisters,nsisters
   integer(kind=4)              :: mass_comp,icolor_ref
   real(kind=8)                 :: posg(3),posgtmp(3),posref(3),rhotout,rsquaretmp,rsquareg
   real(kind=8)                 :: densmoyg,densmoytmp
@@ -1874,7 +1882,7 @@ subroutine paint_particles(igroup,inode,rhot)
 
   implicit none
 
-  integer(kind=4) :: igroup,inode
+  integer(kind=8) :: igroup,inode
   real(kind=8)    :: rhot
   integer(kind=4) :: ipar
 
@@ -1898,7 +1906,8 @@ subroutine treat_particles(igroup,rhot,posg,imass,igroupref,posref, &
   real(kind=8)    :: posg(3),posref(3)
   real(kind=8)    :: posdiffx,posdiffy,posdiffz,rsquare,densmoy,truemass,xmasspart
   real(kind=8)    :: densmax,densmin
-  integer(kind=4) :: imass,ipar,iparold,igroup,igroupref
+  integer(kind=4) :: imass,ipar,iparold,igroupref
+  integer(kind=8) :: igroup
   logical         :: first_good
 
   imass=0
@@ -1973,13 +1982,86 @@ subroutine treat_particles(igroup,rhot,posg,imass,igroupref,posref, &
 end subroutine treat_particles
 
 !=======================================================================
+subroutine do_colorize_norec(igroup,igr,rhot)
+   !=======================================================================
+   ! recursive subroutine do_colorize open with a do while and allocates
+   !=======================================================================
+     implicit none
+     integer(kind=4) :: igroup,igr
+     integer(kind=4) :: ineig,igroup2,igr2,neig
+     real(kind=8)  :: rhot
+   
+     integer(kind=8), allocatable, dimension(:) :: igroupstore,igrstore, &
+          &                         igroupstorenew,igrstorenew
+     integer(kind=8) :: i,igroup2h,igr2h
+     integer(kind=8) :: ngrhnewmax, ngrh, ngrhnew
+     logical :: done
+   
+     allocate(igroupstore(1),igrstore(1))
+     ngrh=1
+     igroupstore(1)=igroup
+     igrstore(1)=igr
+     done=.false.
+     
+     do while (.not. done)
+        ngrhnewmax=0
+        do i=1,ngrh
+           igroup2h=igroupstore(i)
+           ngrhnewmax=ngrhnewmax+group(igroup2h)%nhnei
+        enddo
+        allocate(igroupstorenew(ngrhnewmax),igrstorenew(ngrhnewmax))
+        ngrhnew=0
+        do i=1,ngrh
+           igroup2h=igroupstore(i)
+           igr2h=igrstore(i)
+           color(igr2h)=icolor_select
+           neig=group(igroup2h)%nhnei
+           do ineig=1,group(igroup2h)%nhnei
+              if (group(igroup2h)%rho_saddle_gr(ineig).gt.rhot) then
+   ! We connect this group to its neighbourg
+                 igroup2=group(igroup2h)%isad_gr(ineig)
+                 igr2=igroupid(igroup2)
+                 if (color(igr2).eq.0) then
+                    ngrhnew=ngrhnew+1
+                    igroupstorenew(ngrhnew)=igroup2
+                    igrstorenew(ngrhnew)=igr2
+                 elseif (color(igr2).ne.icolor_select) then
+                    write(*,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
+                    write(*,*) 'The connections are not symmetric.'
+                    STOP
+                 endif
+   ! We do not need this saddle anymore (and use the fact that saddles 
+   ! are ranked in decreasing order)
+              else
+                 neig=neig-1
+              endif
+           enddo
+           group(igroup2h)%nhnei=neig        
+        enddo
+        write(*,*)'deallocate(igroupstore,igrstore)',ngrh
+        deallocate(igroupstore,igrstore)
+        if (ngrhnew > 0) then
+           ngrh=ngrhnew
+           allocate(igroupstore(ngrh))
+           allocate(igrstore(ngrh))
+           igroupstore(1:ngrh)=igroupstorenew(1:ngrh)
+           igrstore(1:ngrh)=igrstorenew(1:ngrh)
+        else
+           done=.true.
+        endif
+        write(*,*)'deallocate(igroupstorenew,igrstorenew)',ngrhnewmax
+        deallocate(igroupstorenew,igrstorenew)
+     enddo
+   end subroutine do_colorize_norec
+   
+!=======================================================================
 !!$recursive subroutine do_colorize(icolor_select,igroup,igr,rhot)
 recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
 !=======================================================================
 
   implicit none
-  integer(kind=4) :: igroup,igr
-  integer(kind=4) :: ineig,igroup2,igr2,neig
+  integer(kind=8) :: igroup,igr
+  integer(kind=8) :: ineig,igroup2,igr2,neig
   real(kind=8)  :: rhot  
 
   ncall=ncall+1

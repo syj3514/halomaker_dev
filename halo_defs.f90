@@ -133,7 +133,7 @@ module halo_defs
    real(kind=8), allocatable    :: density(:)
    integer(kind=4), allocatable :: firstpart(:)
    integer(kind=4), allocatable :: igrouppart(:)
-   integer(kind=4), allocatable :: idgroup(:),idgroup_tmp(:)
+   integer(kind=8), allocatable :: idgroup(:),idgroup_tmp(:)
    integer(kind=4), allocatable :: igroupid(:)
    integer(kind=4), allocatable :: color(:)
    integer(kind=4), allocatable :: partnode(:)
