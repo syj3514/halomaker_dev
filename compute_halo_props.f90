@@ -1469,7 +1469,7 @@ contains
        call det_halo_center_multiscale(h,x0,y0,z0,r0,nx)
     endif
     if(method.ne."FOF".and.SC) then
-       x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)
+       x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)*0.2d0
        call det_halo_center_sphere(h,x0,y0,z0,r0)
     endif
 
@@ -1561,8 +1561,9 @@ contains
     else
        a      = 2.0*eta
        b      = -(2.0+eta)
-       reduce = cubic(a,0.0,b,1.0)
+       reduce = cubic(a,0.d0,b,1.d0)
     end if
+    
     
     vir_overdens = omega_maxexp/omega_f/reduce**3*(aexp/af)**3
     rho_mean     = mboxp/Lbox_pt**3
@@ -1793,7 +1794,7 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     type (halo)        :: h
     integer            :: nxnew
     real(kind=8)       :: x0,y0,z0,r0,r02,xc,yc,zc,mtot
-    real(kind=4)       :: distmin
+    real(kind=8)       :: distmin
     real(kind=8)       :: pcx,pcy,pcz,dr2,deltax
     type(vector)       :: dr,pc
 
@@ -1842,6 +1843,9 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     
 
     if(r0 > dcell_min .and. mtot>0)then
+      !  if(h%my_number == 172)then
+      !     write(*,*) h%my_number,h%r,"recursive r0 dcellmin",r0,dcell_min
+      !  end if
        call det_halo_center_sphere(h,xc,yc,zc,(1d0-eps_SC)*r0)
     else
 
@@ -1867,7 +1871,10 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
              indexp = linked_list(indexp)
           end do
           distmin=distmin*2d0**2
-          if(distmin > 1.0)stop
+          if(distmin > 1.0)then
+             write(*,*)"Error: distmin > 1",distmin,pc%x, pc%y, pc%z, dr%x, dr%y, dr%z
+             stop
+          end if
        enddo
        ! Assign the new halo center
        h%p%x=pos(itarget,1)
