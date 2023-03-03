@@ -4,11 +4,11 @@
 subroutine qromo(func,omm,oml,a,b,ss,choose)
 
   implicit none
-
+  real(kind=8), external :: func
   integer(kind=4),parameter :: jmax=14,k=5,km=k-1,jmaxp=jmax+1
   integer(kind=4)           :: j
   real(kind=8),parameter    :: eps=1e-6
-  real(kind=8)              :: s(jmaxp),h(jmaxp),a,b,ss,func,dss,omm,oml
+  real(kind=8)              :: s(jmaxp),h(jmaxp),a,b,ss,dss,omm,oml
   external choose      
 
   h(1) = real(1,8)
@@ -80,10 +80,10 @@ subroutine midpnt(func,omm,oml,a,b,s,n)
 
   implicit none
 
-  real(kind=8)    ::  func,a,b,s,x,ddel,del,sum,omm,oml
+  real(kind=8)    ::  a,b,s,x,ddel,del,sum,omm,oml
   integer(kind=4) ::  n,tnm,it,j
   save it
-  external func
+  real(kind=8), external :: func
 
   if (n .eq. 1) then
      s    = (b-a)*func(0.5*(a+b),omm,oml)
@@ -236,7 +236,7 @@ subroutine indexx(n,arr,indx)
 
   implicit none
 
-  integer(kind=4)           :: n,indx(n)
+  integer(kind=8)           :: n,indx(n)
   real(kind=8)              :: arr(n)
   integer(kind=4),parameter :: m=7,nstack=50
   integer(kind=4)           :: i,indxt,ir,itemp,j,jstack,k,l,istack(nstack)

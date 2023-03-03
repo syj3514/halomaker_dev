@@ -478,8 +478,8 @@ contains
        if(allocated(mass)) deallocate(mass)
       !  if(allocated(liste_parts)) deallocate(liste_parts)
       !  if(allocated(liste_halos)) deallocate(liste_halos)
-      return
-   end if
+       return
+    end if
 
 #ifdef Test_Gd
     write(errunit,*) '> end of test for read_gadget'
@@ -821,9 +821,9 @@ contains
     real(kind=8)       :: pcx,pcy,pcz,vcx,vcy,vcz,vmean,v2mean,sigma2,vnorm
     type(vector)       :: dr,pc
 
-    real(kind=8)       ::aaa,bbb,ccc,ddd,eee,half_radius,mhalf
-    integer(kind=4)    ::i,j,nmax
-    real(kind=8),dimension(:),allocatable::drr,mm,vxx,vyy,vzz
+   !  real(kind=8)       ::aaa,bbb,ccc,ddd,eee,half_radius,mhalf
+    integer(kind=4)    ::i,nmax !,j
+   !  real(kind=8),dimension(:),allocatable::drr,mm,vxx,vyy,vzz
 
     icenter = -1
 
@@ -1129,7 +1129,7 @@ contains
 
     implicit none
 
-    integer(kind=4)        :: nr,num_h,indexp,i,i_ell,louped_parts  
+    integer(kind=8)        :: nr,num_h,indexp,i,i_ell,louped_parts  
     real(kind=8)           :: amax,bmax,cmax,v(3,3)
     real(kind=8)           :: tabm2(0:nr-1),tabk2(0:nr-1),tabp2(0:nr-1) !! double
     real(kind=8)           :: srm,srk                                   !! double
@@ -1234,11 +1234,11 @@ contains
   end subroutine tab_props_inside
 
 !***********************************************************************
-#ifdef ANG_MOM_OF_R
-  subroutine det_vir_props(h,v,amax,bmax,cmax)
-#else
+! #ifdef ANG_MOM_OF_R
+!   subroutine det_vir_props(h,v,amax,bmax,cmax)
+! #else
   subroutine det_vir_props(h,v)
-#endif
+! #endif
 
     ! computes the virial properties (radius, mass) of a halo
 
@@ -1345,7 +1345,12 @@ contains
        call compute_halo_profile(h)
     else
        write(*,*) 'halo bugged (ID, Mvir, Rvir)',h%my_number,mvir,rvir
+      !  If Rvir is NaN, maybe one of avir,bvir,cvir is Nan or 0 / or all particles have same position
+      !  write(*,*) "vir_overdens * rho_mean * volmin * real(ii,8)**3", vir_overdens, rho_mean, volmin, ii (volmin=NaN, ii=-1000)
+      !  write(*,*) "(avir*bvir*cvir)**(1./3.)", avir, bvir, cvir
+      !  write(*,*) "abcmax, ttab", amax, bmax, cmax, ttab (ttab = 1000)
        write(*,*) 'at ',h%p%x,h%p%y,h%p%z
+      !  write(*,*) 'tabmass', tab_mass (tab_mass = all zero)
        stop
     endif
 
@@ -1460,9 +1465,7 @@ contains
 #ifdef ANG_MOM_OF_R
     real(kind=8)    :: amax,bmax,cmax
 #endif
-    
     integer         :: nx
-
     if(method.ne."FOF".and.DPMMC) then
        x0=dble(h%p%x);y0=dble(h%p%y);z0=dble(h%p%z);r0=dble(h%r)
        nx=9 ! The initial mesh have a size of 2 times the maximum radius (~virial radius)
@@ -1481,13 +1484,13 @@ contains
     call det_halo_energies(h)
 
     ! compute virial properties based on conditions necessary for the virial theorem to apply
-#ifdef ANG_MOM_OF_R 
-    call det_vir_props(h,v,amax,bmax,cmax)
-    call det_ang_momentum_per_shell(h,amax,bmax,cmax,v)
-#else
+! #ifdef ANG_MOM_OF_R 
+!     call det_vir_props(h,v,amax,bmax,cmax)
+!     call det_ang_momentum_per_shell(h,amax,bmax,cmax,v)
+! #else
      call det_vir_props(h,v)
-#endif
-    return
+! #endif
+!     return
 
   end subroutine det_vir
 
@@ -1563,7 +1566,6 @@ contains
        b      = -(2.0+eta)
        reduce = cubic(a,0.d0,b,1.d0)
     end if
-    
     
     vir_overdens = omega_maxexp/omega_f/reduce**3*(aexp/af)**3
     rho_mean     = mboxp/Lbox_pt**3
@@ -1790,12 +1792,12 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
 
     implicit none
 
-    integer(kind=4)    :: indexp,ifirst,itarget
+    integer(kind=8)    :: indexp,ifirst,itarget
     type (halo)        :: h
-    integer            :: nxnew
+    !integer            :: nxnew
     real(kind=8)       :: x0,y0,z0,r0,r02,xc,yc,zc,mtot
     real(kind=8)       :: distmin
-    real(kind=8)       :: pcx,pcy,pcz,dr2,deltax
+    real(kind=8)       :: pcx,pcy,pcz,dr2!,deltax
     type(vector)       :: dr,pc
 
     r02=r0*r0
@@ -1843,9 +1845,6 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     
 
     if(r0 > dcell_min .and. mtot>0)then
-      !  if(h%my_number == 172)then
-      !     write(*,*) h%my_number,h%r,"recursive r0 dcellmin",r0,dcell_min
-      !  end if
        call det_halo_center_sphere(h,xc,yc,zc,(1d0-eps_SC)*r0)
     else
 
@@ -1910,14 +1909,15 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
 
     implicit none
 
-    integer(kind=4) :: num_h,indexp
+    integer(kind=4) :: num_h
+    integer(kind=8) :: indexp
     real(kind=8)    :: mat(1:3,1:3)
-    real(kind=8)    :: md(1:3,1:3)
+   !  real(kind=8)    :: md(1:3,1:3)
     type (vector)   :: dr
     type (halo)     :: h
 
     num_h  = h%my_number
-    md     = 0d0
+    mat     = 0d0
     indexp = first_part(num_h)   
 
     do while (indexp /= -1)
@@ -1929,25 +1929,25 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
        call correct_for_periodicity(dr)
 
        if (allocated(mass)) then 
-          md(1,1) = md(1,1) + real(mass(indexp)*dr%x*dr%x,8)  
-          md(1,2) = md(1,2) + real(mass(indexp)*dr%x*dr%y,8)   
-          md(1,3) = md(1,3) + real(mass(indexp)*dr%x*dr%z,8)  
-          md(2,1) = md(2,1) + real(mass(indexp)*dr%x*dr%y,8)         
-          md(2,2) = md(2,2) + real(mass(indexp)*dr%y*dr%y,8)  
-          md(2,3) = md(2,3) + real(mass(indexp)*dr%y*dr%z,8)      
-          md(3,1) = md(3,1) + real(mass(indexp)*dr%x*dr%z,8)  
-          md(3,2) = md(3,2) + real(mass(indexp)*dr%y*dr%z,8)    
-          md(3,3) = md(3,3) + real(mass(indexp)*dr%z*dr%z,8)    
+          mat(1,1) = mat(1,1) + real(mass(indexp)*dr%x*dr%x,8)  
+          mat(1,2) = mat(1,2) + real(mass(indexp)*dr%x*dr%y,8)   
+          mat(1,3) = mat(1,3) + real(mass(indexp)*dr%x*dr%z,8)  
+          mat(2,1) = mat(2,1) + real(mass(indexp)*dr%x*dr%y,8)         
+          mat(2,2) = mat(2,2) + real(mass(indexp)*dr%y*dr%y,8)  
+          mat(2,3) = mat(2,3) + real(mass(indexp)*dr%y*dr%z,8)      
+          mat(3,1) = mat(3,1) + real(mass(indexp)*dr%x*dr%z,8)  
+          mat(3,2) = mat(3,2) + real(mass(indexp)*dr%y*dr%z,8)    
+          mat(3,3) = mat(3,3) + real(mass(indexp)*dr%z*dr%z,8)    
        else
-          md(1,1) = md(1,1) + real(massp*dr%x*dr%x,8)  
-          md(1,2) = md(1,2) + real(massp*dr%x*dr%y,8)   
-          md(1,3) = md(1,3) + real(massp*dr%x*dr%z,8)  
-          md(2,1) = md(2,1) + real(massp*dr%x*dr%y,8)         
-          md(2,2) = md(2,2) + real(massp*dr%y*dr%y,8)  
-          md(2,3) = md(2,3) + real(massp*dr%y*dr%z,8)      
-          md(3,1) = md(3,1) + real(massp*dr%x*dr%z,8)  
-          md(3,2) = md(3,2) + real(massp*dr%y*dr%z,8)    
-          md(3,3) = md(3,3) + real(massp*dr%z*dr%z,8)  
+          mat(1,1) = mat(1,1) + real(massp*dr%x*dr%x,8)  
+          mat(1,2) = mat(1,2) + real(massp*dr%x*dr%y,8)   
+          mat(1,3) = mat(1,3) + real(massp*dr%x*dr%z,8)  
+          mat(2,1) = mat(2,1) + real(massp*dr%x*dr%y,8)         
+          mat(2,2) = mat(2,2) + real(massp*dr%y*dr%y,8)  
+          mat(2,3) = mat(2,3) + real(massp*dr%y*dr%z,8)      
+          mat(3,1) = mat(3,1) + real(massp*dr%x*dr%z,8)  
+          mat(3,2) = mat(3,2) + real(massp*dr%y*dr%z,8)    
+          mat(3,3) = mat(3,3) + real(massp*dr%z*dr%z,8)  
        endif
 
        indexp = linked_list(indexp)        
@@ -1964,15 +1964,15 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
 !!$    mat(3,2) = real(md(3,2),8)
 !!$    mat(3,3) = real(md(3,3),8)
 
-    mat(1,1) = md(1,1)
-    mat(1,2) = md(1,2)
-    mat(1,3) = md(1,3)
-    mat(2,1) = md(2,1)
-    mat(2,2) = md(2,2)
-    mat(2,3) = md(2,3)
-    mat(3,1) = md(3,1)
-    mat(3,2) = md(3,2)
-    mat(3,3) = md(3,3)
+   !  mat(1,1) = md(1,1)
+   !  mat(1,2) = md(1,2)
+   !  mat(1,3) = md(1,3)
+   !  mat(2,1) = md(2,1)
+   !  mat(2,2) = md(2,2)
+   !  mat(2,3) = md(2,3)
+   !  mat(3,1) = md(3,1)
+   !  mat(3,2) = md(3,2)
+   !  mat(3,3) = md(3,3)
 
 
 
@@ -2001,7 +2001,7 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     h%sh%a = d(1)
     h%sh%b = d(2)
     h%sh%c = d(3)
- 
+
     return
 
   end subroutine det_main_axis

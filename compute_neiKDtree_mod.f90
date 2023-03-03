@@ -314,8 +314,8 @@
 module neiKDtree
   
   use halo_defs
-  integer::ncall         !YDdebug
-  integer::icolor_select !YDdebug
+  integer(kind=8)::ncall         !YDdebug
+  integer(kind=8)::icolor_select !YDdebug
   contains
 
 !=======================================================================
@@ -1401,7 +1401,7 @@ end subroutine make_linked_node_list
 !=======================================================================
 subroutine compute_mean_density_and_np
 !=======================================================================
-
+  use omp_lib
   implicit none
 
   integer(kind=4)                     :: ipar
@@ -1416,18 +1416,21 @@ subroutine compute_mean_density_and_np
 
   if (verbose) write(errunit,*) 'First find nearest particles'
 
-!$OMP PARALLEL DO &
-!$OMP DEFAULT(SHARED) &
-!$OMP PRIVATE(ipar,dist2,iparnei)
+call omp_set_num_threads(nbPes)
+if(verbose) write(errunit,*) "[OMP] compute density with ncore=",nbPes
+!$OMP PARALLEL DEFAULT(SHARED) PRIVATE(ipar,dist2,iparnei)
+  !$OMP DO
   do ipar=1,npart
      call find_nearest_parts(ipar,dist2,iparnei)
      call compute_density(ipar,dist2,iparnei)
      iparneigh(1:nhop,ipar)=iparnei(1:nhop)
   enddo
-!$OMP END PARALLEL DO
+  !$OMP END DO
+!$OMP END PARALLEL
 
 ! Check for average density
   if (verbose) then
+     write(errunit,*) 'Calc average density...'
      densav=0.d0
      do ipar=1,npart
         densav=(densav*dble(ipar-1)+dble(density(ipar)))/dble(ipar)
@@ -1981,82 +1984,135 @@ subroutine treat_particles(igroup,rhot,posg,imass,igroupref,posref, &
 
 end subroutine treat_particles
 
+
+!=======================================================================
+subroutine do_colorize(igroup, igr, rhot)
+   !=======================================================================
+   implicit none
+   integer(kind=8) :: igroup, igr
+   integer(kind=8) :: ineig, igroup2, igr2, neig
+   real(kind=8) :: rhot
+   integer(kind=8), dimension(:), allocatable :: queue
+   integer(kind=8) :: front, back
+   
+   ! Orginal do_colorize sometimes stuck maybe due to recursion depth
+   ! do_colorize_norec stuck due to too large VIRT memory required
+   ! Here code is suggested by ChatGPT, and I confirmed it returns consistent results.
+ 
+   allocate(queue(ngroups))
+   queue(1) = igroup
+   front = 1
+   back = 2
+   color(igr) = icolor_select
+ 
+   do while (front < back)
+     igroup = queue(front)
+     front = front + 1
+     neig = group(igroup)%nhnei
+     do ineig = 1, group(igroup)%nhnei
+       if (group(igroup)%rho_saddle_gr(ineig) > rhot) then
+         ! We connect this group to its neighbour
+         igroup2 = group(igroup)%isad_gr(ineig)
+         igr2 = igroupid(igroup2)
+         if (color(igr2) == 0) then
+           color(igr2) = icolor_select
+           queue(back) = igroup2
+           back = back + 1
+         elseif (color(igr2) /= icolor_select) then
+           write(*,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
+           write(*,*) 'The connections are not symmetric.'
+           STOP
+         endif
+       else
+         ! We do not need this saddle anymore (and use the fact that saddles
+         ! are ranked in decreasing order)
+         neig = neig - 1
+       endif
+     enddo
+     group(igroup)%nhnei = neig
+   enddo
+ 
+   deallocate(queue)
+ end subroutine do_colorize
+ 
+
 !=======================================================================
 subroutine do_colorize_norec(igroup,igr,rhot)
-   !=======================================================================
-   ! recursive subroutine do_colorize open with a do while and allocates
-   !=======================================================================
-     implicit none
-     integer(kind=4) :: igroup,igr
-     integer(kind=4) :: ineig,igroup2,igr2,neig
-     real(kind=8)  :: rhot
-   
-     integer(kind=8), allocatable, dimension(:) :: igroupstore,igrstore, &
-          &                         igroupstorenew,igrstorenew
-     integer(kind=8) :: i,igroup2h,igr2h
-     integer(kind=8) :: ngrhnewmax, ngrh, ngrhnew
-     logical :: done
-   
-     allocate(igroupstore(1),igrstore(1))
-     ngrh=1
-     igroupstore(1)=igroup
-     igrstore(1)=igr
-     done=.false.
-     
-     do while (.not. done)
-        ngrhnewmax=0
-        do i=1,ngrh
-           igroup2h=igroupstore(i)
-           ngrhnewmax=ngrhnewmax+group(igroup2h)%nhnei
-        enddo
-        allocate(igroupstorenew(ngrhnewmax),igrstorenew(ngrhnewmax))
-        ngrhnew=0
-        do i=1,ngrh
-           igroup2h=igroupstore(i)
-           igr2h=igrstore(i)
-           color(igr2h)=icolor_select
-           neig=group(igroup2h)%nhnei
-           do ineig=1,group(igroup2h)%nhnei
-              if (group(igroup2h)%rho_saddle_gr(ineig).gt.rhot) then
-   ! We connect this group to its neighbourg
-                 igroup2=group(igroup2h)%isad_gr(ineig)
-                 igr2=igroupid(igroup2)
-                 if (color(igr2).eq.0) then
-                    ngrhnew=ngrhnew+1
-                    igroupstorenew(ngrhnew)=igroup2
-                    igrstorenew(ngrhnew)=igr2
-                 elseif (color(igr2).ne.icolor_select) then
-                    write(*,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
-                    write(*,*) 'The connections are not symmetric.'
-                    STOP
-                 endif
-   ! We do not need this saddle anymore (and use the fact that saddles 
-   ! are ranked in decreasing order)
-              else
-                 neig=neig-1
-              endif
-           enddo
-           group(igroup2h)%nhnei=neig        
-        enddo
-        write(*,*)'deallocate(igroupstore,igrstore)',ngrh
-        deallocate(igroupstore,igrstore)
-        if (ngrhnew > 0) then
-           ngrh=ngrhnew
-           allocate(igroupstore(ngrh))
-           allocate(igrstore(ngrh))
-           igroupstore(1:ngrh)=igroupstorenew(1:ngrh)
-           igrstore(1:ngrh)=igrstorenew(1:ngrh)
-        else
-           done=.true.
-        endif
-        write(*,*)'deallocate(igroupstorenew,igrstorenew)',ngrhnewmax
-        deallocate(igroupstorenew,igrstorenew)
+!=======================================================================
+! recursive subroutine do_colorize open with a do while and allocates
+!=======================================================================
+  implicit none
+  integer(kind=8) :: igroup,igr
+  integer(kind=4) :: ineig,igroup2,igr2,neig
+  real(kind=8)  :: rhot
+
+  integer(kind=8), allocatable, dimension(:) :: igroupstore,igrstore, &
+       &                         igroupstorenew,igrstorenew
+  integer(kind=8) :: i,igroup2h,igr2h
+  integer(kind=8) :: ngrhnewmax, ngrh, ngrhnew
+  logical :: done
+
+  allocate(igroupstore(1),igrstore(1), &
+           igroupstorenew(1),igrstorenew(1))
+  ngrh=1
+  igroupstore(1)=igroup
+  igrstore(1)=igr
+  done=.false.
+  
+  do while (.not. done)
+     ngrhnewmax=0
+     do i=1,ngrh
+        igroup2h=igroupstore(i)
+        ngrhnewmax=ngrhnewmax+group(igroup2h)%nhnei
      enddo
-   end subroutine do_colorize_norec
-   
+     allocate(igroupstorenew(ngrhnewmax),igrstorenew(ngrhnewmax))
+     ngrhnew=0
+     do i=1,ngrh
+        igroup2h=igroupstore(i)
+        igr2h=igrstore(i)
+        color(igr2h)=icolor_select
+        neig=group(igroup2h)%nhnei
+        do ineig=1,group(igroup2h)%nhnei
+           if (group(igroup2h)%rho_saddle_gr(ineig).gt.rhot) then
+! We connect this group to its neighbourg
+              igroup2=group(igroup2h)%isad_gr(ineig)
+              igr2=igroupid(igroup2)
+              if (color(igr2).eq.0) then
+                 ngrhnew=ngrhnew+1
+                 igroupstorenew(ngrhnew)=igroup2
+                 igrstorenew(ngrhnew)=igr2
+              elseif (color(igr2).ne.icolor_select) then
+                 write(*,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
+                 write(*,*) 'The connections are not symmetric.'
+                 STOP
+              endif
+! We do not need this saddle anymore (and use the fact that saddles 
+! are ranked in decreasing order)
+           else
+              neig=neig-1
+           endif
+        enddo
+        group(igroup2h)%nhnei=neig        
+     enddo
+     write(*,*)'deallocate(igroupstore,igrstore)',ngrh
+     deallocate(igroupstore,igrstore)
+     if (ngrhnew > 0) then
+        ngrh=ngrhnew
+        allocate(igroupstore(ngrh))
+        allocate(igrstore(ngrh))
+        igroupstore(1:ngrh)=igroupstorenew(1:ngrh)
+        igrstore(1:ngrh)=igrstorenew(1:ngrh)
+     else
+        done=.true.
+     endif
+     write(*,*)'deallocate(igroupstorenew,igrstorenew)',ngrhnewmax
+     deallocate(igroupstorenew,igrstorenew)
+  enddo
+end subroutine do_colorize_norec
+
 !=======================================================================
 !!$recursive subroutine do_colorize(icolor_select,igroup,igr,rhot)
-recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
+recursive subroutine do_colorize_origin(igroup,igr,rhot) !YDdebug
 !=======================================================================
 
   implicit none
@@ -2065,7 +2121,7 @@ recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
   real(kind=8)  :: rhot  
 
   ncall=ncall+1
-!!$  write(errunit,'(A,3I8,e10.2,I8)')'do_colorize',icolor_select,igroup,igr,rhot,ncall
+!! $  write(errunit,'(A,3I8,e10.2,I8)')'do_colorize',icolor_select,igroup,igr,rhot,ncall
   color(igr)=icolor_select
   neig=group(igroup)%nhnei
   do ineig=1,group(igroup)%nhnei
@@ -2075,7 +2131,7 @@ recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
         igr2=igroupid(igroup2)
         if (color(igr2).eq.0) then
 !!$           call do_colorize(icolor_select,igroup2,igr2,rhot)
-           call do_colorize(igroup2,igr2,rhot) !YDdebug
+           call do_colorize_origin(igroup2,igr2,rhot) !YDdebug
         elseif (color(igr2).ne.icolor_select) then
            write(errunit,*) 'ERROR in do_colorize : color(igr2) <> icolor_select'
            write(errunit,*) 'The connections are not symmetric.'
@@ -2089,7 +2145,7 @@ recursive subroutine do_colorize(igroup,igr,rhot) !YDdebug
   enddo
   group(igroup)%nhnei=neig
 
-end subroutine do_colorize
+end subroutine do_colorize_origin
 
 !=======================================================================
 subroutine compute_saddle_list
@@ -2099,7 +2155,8 @@ subroutine compute_saddle_list
 !=======================================================================
 
   implicit none
-  integer(kind=4) :: ipar1,ipar2,igroup2,ineig,idist,igroup1,ineig2
+  integer(kind=4) :: ipar1,ipar2,igroup2,idist,igroup1,ineig2
+  integer(kind=8) :: ineig
   integer(kind=4) :: neig,ineigal,in1,in2,idestroy,icon_count
   integer(kind=4) :: i
   real(kind=8)  :: density1,density2,rho_sad12
@@ -2108,7 +2165,7 @@ subroutine compute_saddle_list
   integer, allocatable :: listg(:)
   real(kind=8),  allocatable :: rho_sad(:)  
   integer, allocatable :: isad(:)
-  integer, allocatable :: indx(:)
+  integer(kind=8), allocatable :: indx(:)
 
   if (verbose) write(errunit,*) 'Fill the end of the branches of the group tree'
 
@@ -2162,7 +2219,7 @@ subroutine compute_saddle_list
   if (verbose) write(errunit,*) 'Compute lists of neighbourgs and saddle points...'
 
 
-! arrays isad_in,isad_out,rho_saddle_gr
+! arrays isad_in,isad_out,rho_saddle_gr ! BOTTLENECK
   do igroup1=1,ngroups
 ! No calculation necessary if no neighbourg
      neig=group(igroup1)%nhnei
@@ -2676,7 +2733,7 @@ subroutine remove_degenerate_particles
   implicit none
   real(kind=8), parameter :: accurac=1.d-6
 
-  integer, allocatable, dimension(:) :: idgene
+  integer(kind=8), allocatable, dimension(:) :: idgene
   real(kind=8),allocatable, dimension(:) :: tmp
   real(kind=8),allocatable, dimension(:,:) :: possav
   logical,allocatable,dimension(:) :: move

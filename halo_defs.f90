@@ -158,9 +158,9 @@ module halo_defs
 
    type grp
       sequence
-      integer(kind=4) :: nhnei
-      integer(kind=4) :: njunk ! To avoid missalignement in memory
-      integer(kind=4), dimension(:),pointer :: isad_gr(:)
+      integer(kind=8) :: nhnei
+      integer(kind=8) :: njunk ! To avoid missalignement in memory
+      integer(kind=8), dimension(:),pointer :: isad_gr(:)
       real(kind=8), dimension(:),pointer    :: rho_saddle_gr(:)
    end type grp
 
@@ -203,7 +203,7 @@ integer(kind=4) :: nstruct
 
 ! used for the merger history method
 integer(kind=4), allocatable :: npfather(:),ex_liste_parts(:),removesub(:)
-integer(kind=4), allocatable :: ex_level(:),ex_nb_of_parts(:)
+integer(kind=4), allocatable :: ex_level(:),ex_nb_of_parts(:),ex_linked_list(:)
 integer(kind=4) ::  ex_nb_of_structs
 
 

@@ -35,13 +35,14 @@ contains
        write(errunit,*) '> data_dir: ''',trim(data_dir),''''
        ! contains the number of snapshots to analyze and their names, type and number (see below)
        call open_exist(12,'inputfiles_HaloMaker.dat')
+       write(errunit,*) "Open inputfiles_HaloMaker.dat"
     endif
 
     ! then read name of snapshot, its type (pm, p3m, SN, Nzo, Gd), num of procs used and number of snapshot
     read(12,*) name_of_file,type,nbPes,numstep
     write(file_num,'(i5.5)') numstep
     write(name_of_file,'(a,a)') trim(data_dir),trim(name_of_file)
-    write(errunit,*), name_of_file
+    write(errunit,*) 'name_of_file=',trim(name_of_file)
 
     ! Note 1: old treecode SNAP format has to be converted [using SNAP_to_SIMPLE (on T3E)] 
     !         into new treecode SIMPLE (SN) format.
@@ -1308,14 +1309,14 @@ contains
 !****************************************************************************************************
 subroutine read_ramses_new(repository)
 
-  ! This routine reads DM particles dumped in the RAMSES 3.0 new i/o format.  
-
+  ! This routine reads DM particles dumped in the RAMSES 3.0 new i/o format.
+    use omp_lib
     implicit none
 
     character(len=*)            :: repository
 !!$    integer(kind=8)             :: npart
-    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar
-    integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar
+    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar, funit
+    integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar,npart_tmp_private
     integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
     real(kind=8)                :: boxlen,tco,aexp_ram,hexp
@@ -1344,6 +1345,7 @@ subroutine read_ramses_new(repository)
        write(errunit,*)'File '//trim(nomfich)//' not found'
        stop
     else
+       write(errunit,*), " > Read AMR file:",trim(nomfich)
        open(unit=10,file=nomfich,status='old',form='unformatted')
        read(10) ncpu
        read(10) ndim
@@ -1370,18 +1372,7 @@ subroutine read_ramses_new(repository)
        read(10) aexp_ram,hexp
        read(10) dummy
        close(10)
-       write(errunit,*), " > From AMR file:",trim(nomfich)
-       write(errunit,991) ncpu,ndim,nstep_coarse
-       write(errunit,993) nlevelmax,ngridmax
-       write(errunit,997) boxlen*scale_l
-       write(errunit,994) tco,aexp_ram,hexp
-       write(errunit,995) omega_m,omega_l,omega_k,omega_b
     end if
-991 format(' ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
-993 format(' nlevelmax=',i3,' ngridmax=',i8)
-994 format(' t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
-995 format(' omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
-997 format(' boxlen=',1pe10.3,' h-1 Mpc')
 
 
     nomfich = trim(repository)//'info_'//trim(nchar)//'.txt'
@@ -1412,6 +1403,17 @@ subroutine read_ramses_new(repository)
        end do
 2      close(10)
     endif
+    write(errunit,*), " > From info file:",trim(nomfich)
+    write(errunit,991) ncpu,ndim,nstep_coarse
+    write(errunit,993) nlevelmax,ngridmax
+    write(errunit,997) boxlen*scale_l/3.08e24
+    write(errunit,994) tco,aexp_ram,hexp
+    write(errunit,995) omega_m,omega_l,omega_k,omega_b
+991 format(' >     ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
+993 format(' >     nlevelmax=',i3,' ngridmax=',i8)
+994 format(' >     t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
+995 format(' >     omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
+997 format(' >     boxlen=',1pe10.3,' Mpc')
 
     !write(errunit,*) 'scale_l,scale_d,scale_t: ',scale_l,scale_d,scale_t
     Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
@@ -1435,28 +1437,34 @@ subroutine read_ramses_new(repository)
     close(1)
     
     npart = 0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] calc nparts with ncore=",nbPes
+    !$OMP PARALLEL DO SHARED(npart) PRIVATE(funit, ncharcpu, nomfich, npart2)
     do icpu = 1,ncpu
        call title(icpu,ncharcpu)
        nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
-       !write(errunit,*)'> Reading file '//trim(nomfich)
-       open(unit=1,file=nomfich,status='old',form='unformatted')
-       read(1) ncpu2
-       read(1) ndim2
-       read(1) npart2
-       read(1) idum
-       read(1) nstar
-       read(1) dummy   
-       read(1) dummy
-       read(1) nsink
-       close(1)
+       funit = omp_get_thread_num()+24
+       open(unit=funit,file=nomfich,status='old',form='unformatted')
+       read(funit) ncpu2
+       read(funit) ndim2
+       read(funit) npart2
+       read(funit) idum
+       read(funit) nstar
+       read(funit) dummy   
+       read(funit) dummy
+       read(funit) nsink
+       close(funit)
+       !$OMP ATOMIC
        npart = npart+npart2
-       !write(errunit,*) 'nstar',icpu,npart,npart2,nstar,nsink
     end do
+    !$OMP END PARALLEL DO
     
 !!$    npart   = npart - nstar - nsink*2109
 !!$    nbodies = npart
     npart   = npart - nstar
     nbodies = npart
+    write(errunit,*)
+    write(errunit,*) " > From Part file:",trim(nomfich)
     write(errunit,*)'> Found ',npart,'non-stellar particles'
     write(errunit,*)'> Found ',nstar,' star particles'
     write(errunit,*)'> Reading positions, velocities and masses...'
@@ -1466,18 +1474,23 @@ subroutine read_ramses_new(repository)
     allocate(mass_tmp(1:npart))
  
     npart_tmp=0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] read part files with ncore=",nbPes
+    !$OMP PARALLEL DO PRIVATE(icpu,funit,ncharcpu,nomfich,npart2, tmpp, tmpv, tmpm, tmpt, idp, llp) &
+    !$OMP SHARED(npart_tmp, pos_tmp, vel_tmp, mass_tmp)
     do icpu = 1,ncpu
        call title(icpu,ncharcpu)
        nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
-       open(unit=1,file=nomfich,status='old',form='unformatted')
-       read(1) ncpu2
-       read(1) ndim2
-       read(1) npart2
-       read(1) idum
-       read(1) nstar
-       read(1) dummy   
-       read(1) dummy
-       read(1) nsink
+       funit = omp_get_thread_num()+23
+       open(unit=funit,file=nomfich,status='old',form='unformatted')
+       read(funit) ncpu2
+       read(funit) ndim2
+       read(funit) npart2
+       read(funit) idum
+       read(funit) nstar
+       read(funit) dummy
+       read(funit) dummy
+       read(funit) nsink
        allocate(tmpp(1:npart2,1:ndim),tmpv(1:npart2,1:ndim),tmpm(1:npart2) &
             & ,tmpt(1:npart2),idp(1:npart2),llp(1:npart2))
 #ifdef METALS
@@ -1485,47 +1498,65 @@ subroutine read_ramses_new(repository)
 #endif          
        ! read all particle positions
        do idim = 1,ndim
-          read(1) tmpp(1:npart2,idim)
+          read(funit) tmpp(1:npart2,idim)
        end do
        ! read all particle velocities
        do idim = 1,ndim
-          read(1) tmpv(1:npart2,idim)
+          read(funit) tmpv(1:npart2,idim)
        end do
        ! read all particle masses
-       read(1) tmpm(1:npart2)
+       read(funit) tmpm(1:npart2)
        ! read all particle ids
-       read(1) idp(1:npart2)
+       read(funit) idp(1:npart2)
        ! read grid level of particles
-       read(1) llp(1:npart2)
+       read(funit) llp(1:npart2)
        ! read all particle creation times if necessary
        tmpt = 0.0
        ! read info relative to star particles
        if ((nstar .gt. 0) .or. (nsink .gt. 0)) then 
-          read(1) tmpt(1:npart2)
+          read(funit) tmpt(1:npart2)
 #ifdef METALS
-          read(1) dumout(1:npart2)
+          read(funit) dumout(1:npart2)
 #endif          
        endif
-       close(1)
+       close(funit)
 
        !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
        ! now sort DM particles in ascending id order and get rid of stars !!!
+       call omp_set_num_threads(nbPes)
+       if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
+       !$OMP PARALLEL PRIVATE(ipar, npart_tmp_private) SHARED(pos_tmp, vel_tmp, mass_tmp)
+       npart_tmp_private = 0
+       !$OMP DO
        do ipar=1,npart2
+          !!! for DM particles
           if (idp(ipar) .gt. 0.0 .and. tmpt(ipar) .eq. 0.0) then 
+             if (tmpp(ipar,1).le.0 .or. tmpp(ipar,1).ge.1 .or. &
+                 tmpp(ipar,2).le.0 .or. tmpp(ipar,2).ge.1 .or. &
+                 tmpp(ipar,3).le.0 .or. tmpp(ipar,3).ge.1) then
+                write(errunit,*) '> Fatal error in raw output'
+                write(errunit,*) '> Particle position = 0 Found at cpu=',icpu
+                stop
+             end if
              ! put all positions between -0.5 and 0.5
              pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
              ! convert code units to km/s 
              vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1d-5
              mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
-             npart_tmp=npart_tmp+1
+             npart_tmp_private=npart_tmp_private+1
           end if
        end do
-
+       !$OMP END DO
+       !$OMP ATOMIC
+       npart_tmp = npart_tmp + npart_tmp_private
+       !$OMP END ATOMIC
+       !$OMP END PARALLEL
        deallocate(tmpp,tmpv,tmpm,tmpt,idp,llp)
 #ifdef METALS
        deallocate(dumout)
 #endif          
     end do
+    !$OMP END PARALLEL DO
     
     npart=npart_tmp
     nbodies=npart
@@ -1539,9 +1570,13 @@ subroutine read_ramses_new(repository)
     deallocate(pos_tmp,vel_tmp,mass_tmp)
     
     mtot = 0.0d0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] calc mtot with ncore=",nbPes
+    !$OMP PARALLEL DO REDUCTION(+:mtot)
     do i = 1,npart
        mtot = mtot + real(mass(i),8)
     enddo
+    !$OMP END PARALLEL DO
     ! that is for the dark matter so let's add baryons now if there are any 
     ! and renormalization flag is on !!
     massres = minval(mass)*mboxp*1d11
@@ -1561,14 +1596,15 @@ subroutine read_ramses_new(repository)
 !****************************************************************************************************
 subroutine read_ramses_nnew(repository)
 
-  ! This routine reads DM particles dumped in the RAMSES 3.0 new i/o format.  
+  ! This routine reads DM particles dumped in the RAMSES 3.0 new i/o format.
 
+    use omp_lib
     implicit none
 
     character(len=*)            :: repository
 !!$    integer(kind=8)             :: npart
-    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar
-    integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar
+    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar,funit
+    integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar,npart_tmp_private
     integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
     integer(kind=1),allocatable :: fam(:),tag(:)
@@ -1598,6 +1634,7 @@ subroutine read_ramses_nnew(repository)
        write(errunit,*)'File '//trim(nomfich)//' not found'
        stop
     else
+       write(errunit,*), " > Read AMR file:",trim(nomfich)
        open(unit=10,file=nomfich,status='old',form='unformatted')
        read(10) ncpu
        read(10) ndim
@@ -1624,19 +1661,7 @@ subroutine read_ramses_nnew(repository)
        read(10) aexp_ram,hexp
        read(10) dummy
        close(10)
-       write(errunit,*), " > From AMR file:",trim(nomfich)
-       write(errunit,991) ncpu,ndim,nstep_coarse
-       write(errunit,993) nlevelmax,ngridmax
-       write(errunit,997) boxlen*scale_l
-       write(errunit,994) tco,aexp_ram,hexp
-       write(errunit,995) omega_m,omega_l,omega_k,omega_b
     end if
-991 format(' ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
-993 format(' nlevelmax=',i3,' ngridmax=',i8)
-994 format(' t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
-995 format(' omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
-997 format(' boxlen=',1pe10.3,' h-1 Mpc')
-
 
     nomfich = trim(repository)//'info_'//trim(nchar)//'.txt'
     inquire(file=nomfich,exist=ok)
@@ -1666,6 +1691,17 @@ subroutine read_ramses_nnew(repository)
        end do
 2      close(10)
     endif
+    write(errunit,*), " > From info file:",trim(nomfich)
+    write(errunit,991) ncpu,ndim,nstep_coarse
+    write(errunit,993) nlevelmax,ngridmax
+    write(errunit,997) boxlen*scale_l/3.08e24
+    write(errunit,994) tco,aexp_ram,hexp
+    write(errunit,995) omega_m,omega_l,omega_k,omega_b
+991 format(' >     ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
+993 format(' >     nlevelmax=',i3,' ngridmax=',i8)
+994 format(' >     t=',1pe10.3,' aexp=',1pe10.3,' hexp=',1pe10.3)
+995 format(' >     omega_m=',F6.3,' omega_l=',F6.3,' omega_k=',F6.3,' omega_b=',F6.3)
+997 format(' >     boxlen=',1pe10.3,' Mpc')
 
     !write(errunit,*) 'scale_l,scale_d,scale_t: ',scale_l,scale_d,scale_t
     Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
@@ -1689,28 +1725,34 @@ subroutine read_ramses_nnew(repository)
     close(1)
     
     npart = 0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] calc nparts with ncore=",nbPes
+    !$OMP PARALLEL DO SHARED(npart) PRIVATE(funit, ncharcpu, nomfich, npart2)
     do icpu = 1,ncpu
        call title(icpu,ncharcpu)
        nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
-       !write(errunit,*)'> Reading file '//trim(nomfich)
-       open(unit=1,file=nomfich,status='old',form='unformatted')
-       read(1) ncpu2
-       read(1) ndim2
-       read(1) npart2
-       read(1) idum
-       read(1) nstar
-       read(1) dummy   
-       read(1) dummy
-       read(1) nsink
-       close(1)
+       funit = omp_get_thread_num()+24
+       open(unit=funit,file=nomfich,status='old',form='unformatted')
+       read(funit) ncpu2
+       read(funit) ndim2
+       read(funit) npart2
+       read(funit) idum
+       read(funit) nstar
+       read(funit) dummy   
+       read(funit) dummy
+       read(funit) nsink
+       close(funit)
+       !$OMP ATOMIC
        npart = npart+npart2
-       !write(errunit,*) 'nstar',icpu,npart,npart2,nstar,nsink
     end do
+    !$OMP END PARALLEL DO
     
 !!$    npart   = npart - nstar - nsink*2109
 !!$    nbodies = npart
     npart   = npart - nstar
     nbodies = npart
+    write(errunit,*)
+    write(errunit,*) " > From Part file:",trim(nomfich)
     write(errunit,*)'> Found ',npart,'non-stellar particles'
     write(errunit,*)'> Found ',nstar,' star particles'
     write(errunit,*)'> Reading positions, velocities and masses...'
@@ -1720,18 +1762,23 @@ subroutine read_ramses_nnew(repository)
     allocate(mass_tmp(1:npart))
  
     npart_tmp=0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] read part files with ncore=",nbPes
+    !$OMP PARALLEL DO PRIVATE(icpu,funit,ncharcpu,nomfich,npart2,tmpp,tmpv,tmpm,tmpt,idp,llp,fam,tag) &
+    !$OMP SHARED(npart_tmp,pos_tmp,vel_tmp,mass_tmp)
     do icpu = 1,ncpu
        call title(icpu,ncharcpu)
        nomfich = trim(repository)//'/part_'//trim(nchar)//'.out'//trim(ncharcpu)
-       open(unit=1,file=nomfich,status='old',form='unformatted')
-       read(1) ncpu2
-       read(1) ndim2
-       read(1) npart2
-       read(1) idum
-       read(1) nstar
-       read(1) dummy   
-       read(1) dummy
-       read(1) nsink
+       funit = omp_get_thread_num()+23
+       open(unit=funit,file=nomfich,status='old',form='unformatted')
+       read(funit) ncpu2
+       read(funit) ndim2
+       read(funit) npart2
+       read(funit) idum
+       read(funit) nstar
+       read(funit) dummy   
+       read(funit) dummy
+       read(funit) nsink
        allocate(tmpp(1:npart2,1:ndim),tmpv(1:npart2,1:ndim),tmpm(1:npart2) &
             & ,tmpt(1:npart2),idp(1:npart2),llp(1:npart2),fam(1:npart2),tag(1:npart2))
 #ifdef METALS
@@ -1739,53 +1786,71 @@ subroutine read_ramses_nnew(repository)
 #endif          
        ! read all particle positions
        do idim = 1,ndim
-          read(1) tmpp(1:npart2,idim)
+          read(funit) tmpp(1:npart2,idim)
        end do
        ! read all particle velocities
        do idim = 1,ndim
-          read(1) tmpv(1:npart2,idim)
+          read(funit) tmpv(1:npart2,idim)
        end do
        ! read all particle masses
-       read(1) tmpm(1:npart2)
+       read(funit) tmpm(1:npart2)
        ! read all particle ids
-       read(1) idp(1:npart2)
+       read(funit) idp(1:npart2)
        ! read grid level of particles
-       read(1) llp(1:npart2)
+       read(funit) llp(1:npart2)
 
        ! read particle family
-       read(1) fam(1:npart2)
+       read(funit) fam(1:npart2)
        ! read particle tag
-       read(1) tag(1:npart2)
+       read(funit) tag(1:npart2)
 
        ! read all particle creation times if necessary
        tmpt = 0.0
        ! read info relative to star particles
        if ((nstar .gt. 0) .or. (nsink .gt. 0)) then 
-          read(1) tmpt(1:npart2)
+          read(funit) tmpt(1:npart2)
 #ifdef METALS
-          read(1) dumout(1:npart2)
+          read(funit) dumout(1:npart2)
 #endif          
        endif
-       close(1)
+       close(funit)
 
        !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
        ! now sort DM particles in ascending id order and get rid of stars !!!
+       call omp_set_num_threads(nbPes)
+       if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
+       !$OMP PARALLEL PRIVATE(ipar, npart_tmp_private) SHARED(pos_tmp, vel_tmp, mass_tmp)
+       npart_tmp_private = 0
+       !$OMP DO
        do ipar=1,npart2
+          !!! for DM particles
           if (int(fam(ipar),8) .eq. 1) then 
+             if (tmpp(ipar,1).le.0 .or. tmpp(ipar,1).ge.1 .or. &
+                 tmpp(ipar,2).le.0 .or. tmpp(ipar,2).ge.1 .or. &
+                 tmpp(ipar,3).le.0 .or. tmpp(ipar,3).ge.1) then
+                write(errunit,*) '> Fatal error in raw output'
+                write(errunit,*) '> Particle position = 0 Found at cpu=',icpu
+                stop
+             end if
              ! put all positions between -0.5 and 0.5
              pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
              ! convert code units to km/s 
-             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1e-5
+             vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1d-5
              mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
-             npart_tmp=npart_tmp+1
+             npart_tmp_private=npart_tmp_private+1
           end if
        end do
-
+       !$OMP END DO
+       !$OMP ATOMIC
+       npart_tmp = npart_tmp + npart_tmp_private
+       !$OMP END ATOMIC
+       !$OMP END PARALLEL
        deallocate(tmpp,tmpv,tmpm,tmpt,idp,llp,fam,tag)
 #ifdef METALS
        deallocate(dumout)
 #endif          
     end do
+    !$OMP END PARALLEL DO
     
     npart=npart_tmp
     nbodies=npart
@@ -1799,9 +1864,13 @@ subroutine read_ramses_nnew(repository)
     deallocate(pos_tmp,vel_tmp,mass_tmp)
     
     mtot = 0.0d0
+    call omp_set_num_threads(nbPes)
+    if(verbose) write(errunit,*) "[OMP] calc mtot with ncore=",nbPes
+    !$OMP PARALLEL DO REDUCTION(+:mtot)
     do i = 1,npart
        mtot = mtot + real(mass(i),8)
     enddo
+    !$OMP END PARALLEL DO
     ! that is for the dark matter so let's add baryons now if there are any 
     ! and renormalization flag is on !!
     massres = minval(mass)*mboxp*1d11
@@ -1821,7 +1890,7 @@ subroutine read_ramses_nnew(repository)
 
 !***********************************************************************
   subroutine title(n,nchar)
-  
+
     implicit none
 
     integer(kind=4) :: n
@@ -1831,7 +1900,7 @@ subroutine read_ramses_nnew(repository)
     character*3     :: nchar3
     character*4     :: nchar4
     character*5     :: nchar5
-    
+
 
     if(n.ge.10000)then
        write(nchar5,'(i5)') n
@@ -1851,48 +1920,48 @@ subroutine read_ramses_nnew(repository)
     endif
 
   end subroutine title
-  
-  !***********************************************************************
+
+!***********************************************************************
   subroutine title2(n,nchar)
 
-   implicit none
+    implicit none
 
-   integer(kind=4) :: n
-   character*7     :: nchar
-   character*1     :: nchar1
-   character*2     :: nchar2
-   character*3     :: nchar3
-   character*4     :: nchar4
-   character*5     :: nchar5
-   character*6     :: nchar6
-   character*7     :: nchar7
+    integer(kind=4) :: n
+    character*7     :: nchar
+    character*1     :: nchar1
+    character*2     :: nchar2
+    character*3     :: nchar3
+    character*4     :: nchar4
+    character*5     :: nchar5
+    character*6     :: nchar6
+    character*7     :: nchar7
 
 
-   if(n.ge.1000000)then
-      write(nchar7,'(i7)') n
-      nchar = nchar7
-   elseif(n.ge.100000)then
-      write(nchar6,'(i6)') n
-      nchar = '0'//nchar6
-   elseif(n.ge.10000)then
-      write(nchar5,'(i5)') n
-      nchar = '00'//nchar5
-   elseif(n.ge.1000)then
-      write(nchar4,'(i4)') n
-      nchar = '000'//nchar4
-   elseif(n.ge.100)then
-      write(nchar3,'(i3)') n
-      nchar = '0000'//nchar3
-   elseif(n.ge.10)then
-      write(nchar2,'(i2)') n
-      nchar = '00000'//nchar2
-   else
-      write(nchar1,'(i1)') n
-      nchar = '000000'//nchar1
-   endif
+    if(n.ge.1000000)then
+       write(nchar7,'(i7)') n
+       nchar = nchar7
+    elseif(n.ge.100000)then
+       write(nchar6,'(i6)') n
+       nchar = '0'//nchar6
+    elseif(n.ge.10000)then
+       write(nchar5,'(i5)') n
+       nchar = '00'//nchar5
+    elseif(n.ge.1000)then
+       write(nchar4,'(i4)') n
+       nchar = '000'//nchar4
+    elseif(n.ge.100)then
+       write(nchar3,'(i3)') n
+       nchar = '0000'//nchar3
+    elseif(n.ge.10)then
+       write(nchar2,'(i2)') n
+       nchar = '00000'//nchar2
+    else
+       write(nchar1,'(i1)') n
+       nchar = '000000'//nchar1
+    endif
 
- end subroutine title2
- 
+  end subroutine title2
+  
 
 !***********************************************************************
   subroutine write_tree_brick
@@ -1955,54 +2024,54 @@ subroutine read_ramses_nnew(repository)
        ! write list of particles in each halo
        allocate(members(1:nb_of_parts(i)))
        if(dump_dms)then
-         allocate(mass_memb(1:nb_of_parts(i)),pos_memb(1:nb_of_parts(i),1:3),vel_memb(1:nb_of_parts(i),1:3) &
-              &,mdump(1:nb_of_parts(i)))
-      endif
+          allocate(mass_memb(1:nb_of_parts(i)),pos_memb(1:nb_of_parts(i),1:3),vel_memb(1:nb_of_parts(i),1:3) &
+               &,mdump(1:nb_of_parts(i)))
+       endif
        start = first_part(i)
        do j =1,nb_of_parts(i)            
           members(j) = start
           if(dump_dms)then
-            mass_memb (j)=mass (start)
-            pos_memb(j,1)=pos(start,1)
-            pos_memb(j,2)=pos(start,2)
-            pos_memb(j,3)=pos(start,3)
-            vel_memb(j,1)=vel(start,1)
-            vel_memb(j,2)=vel(start,2)
-            vel_memb(j,3)=vel(start,3)
-         endif
+             mass_memb (j)=mass (start)
+             pos_memb(j,1)=pos(start,1)
+             pos_memb(j,2)=pos(start,2)
+             pos_memb(j,3)=pos(start,3)
+             vel_memb(j,1)=vel(start,1)
+             vel_memb(j,2)=vel(start,2)
+             vel_memb(j,3)=vel(start,3)
+          endif
           start = linked_list(start)
        end do
        write(unitfile) nb_of_parts(i)
        write(unitfile) members
 
        if(dump_dms)then
-         call title2(liste_halos(i)%my_number,ncharg)
-         nomfich='HAL_'//TRIM(nchar)//'/halo_dms_'//TRIM(ncharg)
-         open(unit=9,file=nomfich,form='unformatted')
-         write(9)liste_halos(i)%my_number
-         write(9)liste_halos(i)%level
-         write(9)dble(liste_halos(i)%m)
-         write(9)dble(liste_halos(i)%p%x),dble(liste_halos(i)%p%y),dble(liste_halos(i)%p%z)
-         write(9)dble(liste_halos(i)%v%x),dble(liste_halos(i)%v%y),dble(liste_halos(i)%v%z)
-         write(9)dble(liste_halos(i)%L%x),dble(liste_halos(i)%L%y),dble(liste_halos(i)%L%z)
-         write(9)nb_of_parts(i)
-         do idim=1,ndim
-            mdump(1:nb_of_parts(i))=pos_memb(1:nb_of_parts(i),idim)
-            write(9) mdump
-         enddo
-         do idim=1,ndim
-            mdump(1:nb_of_parts(i))=vel_memb(1:nb_of_parts(i),idim)
-            write(9) mdump
-         enddo
-         write(9) mass_memb
-         write(9)members
-         close(9)
-         deallocate(mass_memb,pos_memb,vel_memb,mdump)
-     endif
+           call title2(liste_halos(i)%my_number,ncharg)
+           nomfich='HAL_'//TRIM(nchar)//'/halo_dms_'//TRIM(ncharg)
+           open(unit=9,file=nomfich,form='unformatted')
+           write(9)liste_halos(i)%my_number
+           write(9)liste_halos(i)%level
+           write(9)dble(liste_halos(i)%m)
+           write(9)dble(liste_halos(i)%p%x),dble(liste_halos(i)%p%y),dble(liste_halos(i)%p%z)
+           write(9)dble(liste_halos(i)%v%x),dble(liste_halos(i)%v%y),dble(liste_halos(i)%v%z)
+           write(9)dble(liste_halos(i)%L%x),dble(liste_halos(i)%L%y),dble(liste_halos(i)%L%z)
+           write(9)nb_of_parts(i)
+           do idim=1,ndim
+              mdump(1:nb_of_parts(i))=pos_memb(1:nb_of_parts(i),idim)
+              write(9) mdump
+           enddo
+           do idim=1,ndim
+              mdump(1:nb_of_parts(i))=vel_memb(1:nb_of_parts(i),idim)
+              write(9) mdump
+           enddo
+           write(9) mass_memb
+           write(9) members
+           close(9)
+           deallocate(mass_memb,pos_memb,vel_memb,mdump)
+       endif
 
        deallocate(members)
        ! write each halo properties
-       call write_halo(liste_halos(i),unitfile)         
+       call write_halo(liste_halos(i),unitfile)
     enddo
 
     close(unitfile)
@@ -2053,7 +2122,8 @@ subroutine read_ramses_nnew(repository)
     real(kind=8)    :: rdummy
     integer(kind=4),allocatable :: members(:) 
 
-    character(len=14) ::filelast
+   !  character(len=14) ::filelast
+    character(len=16) ::filelast ! TEST LINE
     character(len=(len_trim(data_dir)+len_trim(filelast)))   :: filename
 
     ex_liste_parts = 0

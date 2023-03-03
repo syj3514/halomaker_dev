@@ -48,10 +48,10 @@ endif
 ifeq ($(COMPILO),"ifort")
 # option when compiling with ifort (crozes, orac)
  F90C    = ifort
- DEBUG   = -g -O0 -check bounds -traceback #-fpe0 -debug -check -warn all -stand f90 
- OPTIM   = -O3 -traceback -foptimize-sibling-calls -fopenmp #-fast
- FFLAGS  = ${OPTIONS} ${OPTIM} -free -m64 -cpp 
- #FFLAGS  = ${OPTIONS} ${DEBUG} -free -m64 -cpp 
+ DEBUG   = -g -O0 -check -warn all -fopenmp #-fpe0 -debug -check -warn all -stand f90 
+ OPTIM   = -O3 -foptimize-sibling-calls -fopenmp# -fast
+ FFLAGS  = ${OPTIONS} ${OPTIM} -traceback -free -m64 -cpp 
+ #FFLAGS  = ${OPTIONS} ${DEBUG} -traceback -free -m64 -cpp 
 endif
 
 # need these libs to read enzo HDF4 format
