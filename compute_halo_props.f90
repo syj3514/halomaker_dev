@@ -12,6 +12,8 @@ contains
   subroutine init()
 
     implicit none  
+    integer(kind=4)    :: ios,nlines
+    character(len=2048):: line,s
 
     write_resim_masses = .true.
 
@@ -20,6 +22,23 @@ contains
 
     ! initialize cosmological and technical parameters of the simulation
     call init_cosmo()
+
+    write(errunit,*) "Open inputfiles_HaloMaker.dat"
+    call open_exist(12,'inputfiles_HaloMaker.dat')
+    nlines = 0
+    rewind(12)
+    do 
+       read(12, '(A)', iostat=ios) line
+       if (ios /= 0) exit ! EOF or error
+       s = adjustl(line)
+       if (len_trim(s) == 0) cycle
+       if (s(1:1) == '!' .or. s(1:1) == '#') cycle
+       nlines = nlines + 1
+    end do
+    nsteps = nlines
+    rewind(12)
+    write(errunit,*) '> Number of snapshots to analyze = ',nsteps
+    close(12)
 
     return
 
@@ -663,15 +682,20 @@ contains
     
     implicit none
     integer(kind=4)    :: indexp,npch
-    real(kind=8)       :: masshalo
+    real(kind=8)       :: m_i,masshalo,mcontam
     type(halo)         :: h
     
     masshalo      = 0d0
+    mcontam       = 0d0
     npch          = 0
     indexp        = first_part(h%my_number)
     do while(indexp /= -1)
        if (allocated(mass)) then 
-          masshalo = masshalo + real(mass(indexp),8)
+          m_i = mass(indexp)
+          masshalo = masshalo + real(m_i,8)
+          if (m_i .gt. massp * 1.00001) then
+             mcontam = mcontam + real(m_i,8)
+          end if
        else
           masshalo = masshalo + real(massp,8) 
        endif
@@ -679,6 +703,7 @@ contains
        indexp = linked_list(indexp)       
     end do
     h%m = real(masshalo,8)  ! in 10^11 M_sun
+    h%extend_data%mcontam = real(mcontam,8)
 
     if(npch.ne.nb_of_parts(h%my_number)) then
        write(errunit,*) '> Fatal error in det_mass for', h%my_number

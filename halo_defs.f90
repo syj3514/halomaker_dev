@@ -16,9 +16,13 @@ module halo_defs
   type baryon
      real(kind=8)      :: rvir,mvir,tvir,cvel
   end type baryon
+  
+  type extend
+     real(kind=8)      :: mcontam
+  end type extend
 
   type hprofile
-     real(kind=8)      :: rho_0,r_c
+     real(kind=8)      :: rho_0,r_c,cNFW
   end type hprofile
 
   type halo
@@ -28,6 +32,7 @@ module halo_defs
      type (vector)     :: v
      type (vector)     :: L
      type (hprofile)   :: halo_profile 
+     type (extend)     :: extend_data
      integer(kind=4)   :: my_number
      integer(kind=4)   :: my_timestep
      integer(kind=4)   :: nbsub
@@ -255,6 +260,8 @@ contains
     h%datas%cvel           = 0.0
     h%halo_profile%rho_0   = 0.0
     h%halo_profile%r_c     = 0.0
+    h%halo_profile%cNFW    = 0.0
+    h%extend_data%mcontam  = 0.0
 
     return
 

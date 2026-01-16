@@ -2108,7 +2108,8 @@ subroutine read_ramses_nnew(repository)
     write(unitfile) h%spin
     write(unitfile) h%sigma
     write(unitfile) h%datas%rvir,h%datas%mvir,h%datas%tvir,h%datas%cvel
-    write(unitfile) h%halo_profile%rho_0,h%halo_profile%r_c
+    write(unitfile) h%halo_profile%rho_0,h%halo_profile%r_c,h%halo_profile%cNFW
+    write(unitfile) h%extend_data%mcontam
 
     return
 

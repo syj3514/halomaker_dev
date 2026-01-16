@@ -23,6 +23,7 @@ program HaloMaker
   write(errunit,*) ' horizon v1.0     :        J. Devriendt & D. Tweed   (2006)            '
   write(errunit,*) ' horizon v2.0     :        J. Devriendt & D. Tweed   (2007)            '
   write(errunit,*) ' horizon v2.0.2   :        J. Devriendt, D. Tweed & J.Blaizot (2008)   '
+  write(errunit,*) ' horizon v3       :        S. Jeon                   (2026)            '
   write(errunit,*) 
   write(errunit,*) '_______________________________________________________________________'  
   write(errunit,*) 
