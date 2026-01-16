@@ -1129,7 +1129,8 @@ contains
 
     implicit none
 
-    integer(kind=8)        :: nr,num_h,indexp,i,i_ell,louped_parts  
+    integer(kind=4)        :: nr
+    integer(kind=8)        :: num_h,indexp,i,i_ell,louped_parts  
     real(kind=8)           :: amax,bmax,cmax,v(3,3)
     real(kind=8)           :: tabm2(0:nr-1),tabk2(0:nr-1),tabp2(0:nr-1) !! double
     real(kind=8)           :: srm,srk                                   !! double

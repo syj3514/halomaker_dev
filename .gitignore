@@ -4,3 +4,8 @@
 *.i90
 HaloMaKer
 *manual*
+HaloMaker
+HaloMaker_ifort
+make_inputfiles_halo.py
+setup_galaxymaker.py
+temp

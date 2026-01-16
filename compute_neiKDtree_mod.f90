@@ -1414,19 +1414,19 @@ subroutine compute_mean_density_and_np
   allocate(iparneigh(nhop,npart))
   allocate(density(npart))
 
-  if (verbose) write(errunit,*) 'First find nearest particles'
 
-call omp_set_num_threads(nbPes)
-if(verbose) write(errunit,*) "[OMP] compute density with ncore=",nbPes
-!$OMP PARALLEL DEFAULT(SHARED) PRIVATE(ipar,dist2,iparnei)
+  call omp_set_num_threads(nbPes)
+  if(verbose) write(errunit,*) "[OMP] compute density with ncore=",nbPes
+  !$OMP PARALLEL DEFAULT(SHARED) PRIVATE(ipar,dist2,iparnei)
   !$OMP DO
   do ipar=1,npart
+     if (mod(ipar,10000).eq.0.and.megaverbose) write(errunit,*) 'ipar=',ipar
      call find_nearest_parts(ipar,dist2,iparnei)
      call compute_density(ipar,dist2,iparnei)
      iparneigh(1:nhop,ipar)=iparnei(1:nhop)
   enddo
   !$OMP END DO
-!$OMP END PARALLEL
+  !$OMP END PARALLEL
 
 ! Check for average density
   if (verbose) then

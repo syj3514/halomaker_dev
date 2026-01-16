@@ -1345,7 +1345,7 @@ subroutine read_ramses_new(repository)
        write(errunit,*)'File '//trim(nomfich)//' not found'
        stop
     else
-       write(errunit,*), " > Read AMR file:",trim(nomfich)
+       write(errunit,*) " > Read AMR file:",trim(nomfich)
        open(unit=10,file=nomfich,status='old',form='unformatted')
        read(10) ncpu
        read(10) ndim
@@ -1403,7 +1403,7 @@ subroutine read_ramses_new(repository)
        end do
 2      close(10)
     endif
-    write(errunit,*), " > From info file:",trim(nomfich)
+    write(errunit,*) " > From info file:",trim(nomfich)
     write(errunit,991) ncpu,ndim,nstep_coarse
     write(errunit,993) nlevelmax,ngridmax
     write(errunit,997) boxlen*scale_l/3.08e24
@@ -1634,7 +1634,7 @@ subroutine read_ramses_nnew(repository)
        write(errunit,*)'File '//trim(nomfich)//' not found'
        stop
     else
-       write(errunit,*), " > Read AMR file:",trim(nomfich)
+       write(errunit,*) " > Read AMR file:",trim(nomfich)
        open(unit=10,file=nomfich,status='old',form='unformatted')
        read(10) ncpu
        read(10) ndim
@@ -1691,7 +1691,7 @@ subroutine read_ramses_nnew(repository)
        end do
 2      close(10)
     endif
-    write(errunit,*), " > From info file:",trim(nomfich)
+    write(errunit,*) " > From info file:",trim(nomfich)
     write(errunit,991) ncpu,ndim,nstep_coarse
     write(errunit,993) nlevelmax,ngridmax
     write(errunit,997) boxlen*scale_l/3.08e24
@@ -2093,7 +2093,7 @@ subroutine read_ramses_nnew(repository)
     ! Velocities (h%v%x,h%v%y,h%v%z,h%datas%cvel) are in km/s
     ! Energies (h%ek,h%ep,h%et) are in
     ! Temperatures (h%datas%tvir) are in K
-    ! Angular Momentum (h%L%x,h%L%y,h%L%z) are in
+    ! Angular Momentum (h%L%x,h%L%y,h%L%z) are in 10**11 Msun * km/s * Mpc
     ! Other quantities are dimensionless (h%my_number,h%my_timestep,h%spin)  
 
     write(unitfile) h%my_number
