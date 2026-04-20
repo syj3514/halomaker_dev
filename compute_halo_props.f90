@@ -58,13 +58,13 @@ contains
     real(kind=8)    :: deldrg,xw,xw2,xw3,xw4,tiny,one,two
 
     tiny = 1.d-19
-    one  = 1.0
-    two  = 2.0
+    one  = 1.d0
+    two  = 2.d0
 
     if (gravsoft .eq. 'harmonic') return
 
-    deldrg      = 2./ninterp
-    phsmooth(0) = 7.*sqrt(tiny)/5.
+    deldrg      = 2.d0/ninterp
+    phsmooth(0) = 7.d0*sqrt(tiny)/5.d0
 
     do i=1,1+ninterp
        xw  = i*deldrg
@@ -72,9 +72,9 @@ contains
        xw3 = xw2*xw
        xw4 = xw2*xw2
        if (xw .le. one) then
-          phsmooth(i) = -2.*xw3*(one/3.-3.*xw2/20.+xw3/20.)+7.*xw/5.
+          phsmooth(i) = -2.d0*xw3*(one/3.d0-3.d0*xw2/20.d0+xw3/20.d0)+7.d0*xw/5.d0
        else
-          phsmooth(i) = -one/15.+8.*xw/5.-xw3*(4./3.-xw+3.*xw2/10.-xw3/30.)
+          phsmooth(i) = -one/15.d0+8.d0*xw/5.d0-xw3*(4.d0/3.d0-xw+3.d0*xw2/10.d0-xw3/30.d0)
        endif
        if (xw .ge. two) then
           phsmooth(i) = one
@@ -185,6 +185,16 @@ contains
        case ('agor_file') 
           write(agor_file,'(a,a)') trim(data_dir),trim(value)
 #endif
+       case ('dchmod')
+          read(value,*) dchmod_str
+          dchmod = oct2int(trim(dchmod_str))
+       case ('fchmod')
+          read(value,*) fchmod_str
+          fchmod = oct2int(trim(fchmod_str))
+       case ('uid')
+          read(value,*) uid
+       case ('gid')
+          read(value,*) gid
        case default
           write(errunit,*) 'dont recognise parameter: ',trim(name)
        end select
@@ -207,16 +217,16 @@ contains
     !     omega_c(z)      = omega_c_f * (1+z)**2 * (H_f/H(z))**2
     !     H(z)**2         = H_f**2*( omega_f*(1+z)**3 + omega_c_f*(1+z)**2 + omega_lambda_f)
 
-    omega_c_f = 1. - omega_f - omega_lambda_f
+    omega_c_f = 1.d0 - omega_f - omega_lambda_f
     H_i       = H_f * sqrt( omega_f*(af/ai)**3 + omega_c_f*(af/ai)**2 + omega_lambda_f)
     ! rho_crit = 2.78782 h^2  (critical density in units of 10**11 M_sol/Mpc^3)
-    mboxp     = 2.78782*(Lf**3)*(H_f/100.)**2*omega_f 
+    mboxp     = 2.78782d0*(Lf**3)*(H_f/100.d0)**2*omega_f 
 
     write(errunit,*)
     write(errunit,*) '> Initial/Final values of parameters:  '
     write(errunit,*) '> -----------------------------------  '
     write(errunit,*)  
-    write(errunit,*) '> redshift                         : ',af/ai-1.
+    write(errunit,*) '> redshift                         : ',af/ai-1.d0
     write(errunit,*) '> box size (Mpc)                   : ',Lboxp
     write(errunit,*) '> Hubble parameter  (km/s/Mpc)     : ',H_i
     write(errunit,*) '> box mass (10^11 Msol)            : ',mboxp
@@ -236,6 +246,9 @@ contains
 
     integer(kind=4)                      :: indexp,ierr,i
     integer(kind=4)                      :: found,n_halo_contam,n_subs_contam
+    integer(kind=4) :: ttt0, ttt1, tttrate
+    integer(kind=4) :: tt0, tt1, ttrate
+    real(kind=8)    :: dtdtdt, dtdt
     real(kind=8)                         :: read_time_ini,read_time_end
     real(kind=8)                         :: t0,t1
     logical                              :: printdatacheckhalo !put to true if bug after make_linked_list 
@@ -251,18 +264,43 @@ contains
     write(errunit,*) ''
     write(errunit,*) ''
 
-    call cpu_time(read_time_ini)
+   !  call cpu_time(read_time_ini)
+    call system_clock(count=tt0, count_rate=ttrate)
 
     ! read N-body info for this new step
+    write(errunit,*) ''
+    write(errunit,*) '$$ Read data...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     call read_data
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Read data done (",dtdtdt," sec)"
 
     ! determine the age of the universe and current values of cosmological parameters
+    write(errunit,*) ''
+    write(errunit,*) '$$ Determine the Age...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     call det_age()
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Determine the Age done (",dtdtdt," sec)"
     
     ! first compute the virial overdensity (with respect to the average density of the universe) 
     ! predicted by the top-hat collapse model at this redshift 
+    write(errunit,*) ''
+    write(errunit,*) '$$ Compute the virial overdensity...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     call virial()
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Compute the virial overdensity done (",dtdtdt," sec)"
 
+    write(errunit,*) ''
+    write(errunit,*) '$$ Make halos...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     if(method.ne."FOF") then
        allocate(liste_parts(1:nbodies),stat=ierr)
        if (ierr /= 0) then
@@ -270,6 +308,10 @@ contains
        endif
     end if
     call make_halos()  
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Make halos done (",dtdtdt," sec)"
 
 #ifdef Test_FOF
     write(filelisteparts,'(a,i3.3)') 'liste_parts_',numstep
@@ -302,6 +344,9 @@ contains
 
     ! make a linked list of the particles so that each member of a halo points to the next 
     ! until there are no more members (last particles points to -1)
+    write(errunit,*) ''
+    write(errunit,*) '$$ Make linked list...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     allocate(linked_list(0:nbodies+1), stat=ierr)
     if (ierr /= 0) then
        write(errunit,*) 'Cannot allocate linked_list'
@@ -342,8 +387,13 @@ contains
        write(errunit,*) '> # of halos, # of CONTAMINATED halos :',nb_of_halos,n_halo_contam,nb_of_subhalos,n_subs_contam
        open(222,file='ncontam_halos.dat',status='unknown',position='append')
        write(222,'(5(i6,2x))') numero_step,nb_of_halos,n_halo_contam,nb_of_subhalos,n_subs_contam
+       call set_file_mode_owner('ncontam_halos.dat', fchmod, uid, gid)
        close(222)
     endif
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Make linked list done (",dtdtdt," sec)"
      
     ! until now we were using code units for positions and velocities
     ! this routine changes that to physical (non comoving) coordinates for positions 
@@ -367,6 +417,9 @@ contains
     write(agor_unit) nshells
 #endif
 
+    write(errunit,*) ''
+    write(errunit,*) '$$ Calculate halo properties...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     printdatacheckhalo = .false.
     do i = 1,nb_of_halos + nb_of_subhalos
        if(printdatacheckhalo) then
@@ -404,8 +457,19 @@ contains
 #ifdef ANG_MOM_OF_R
     close(agor_unit)
 #endif
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Calculate halo properties done (",dtdtdt," sec)"
 
+    write(errunit,*) ''
+    write(errunit,*) '$$ Write tree_bricks...'
+    call system_clock(count=ttt0, count_rate=tttrate)
     call write_tree_brick
+    call system_clock(count=ttt1, count_rate=tttrate)
+    dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+    write(errunit,*) ''
+    write(errunit,'(A,F10.2,A)') " $$ Write tree_bricks done (",dtdtdt," sec)"
 
     deallocate(liste_halos)
     deallocate(nb_of_parts,first_part,linked_list)
@@ -413,9 +477,12 @@ contains
     if(allocated(mass)) deallocate(mass)
     if(.not.cdm) deallocate(density)
 
-    call cpu_time(read_time_end)
+   !  call cpu_time(read_time_end)
+    call system_clock(count=tt1, count_rate=ttrate)
+    dtdt = real(tt1-tt0,8)/real(ttrate,8)
 
-    write(errunit,*) '> time_step computations took : ',nint(read_time_end - read_time_ini),' seconds'
+   !  write(errunit,*) '> time_step computations took : ',nint(read_time_end - read_time_ini),' seconds'
+    write(errunit,*) '> time_step computations took : ',dtdt,' seconds'
     write(errunit,*)
 
     return
@@ -435,9 +502,16 @@ contains
 
     write(errunit,*) '> In routine make_halos '
     write(errunit,*) '> ----------------------'
-    write(errunit,*) 'npart=',npart
+    write(errunit,*) '> npart=',npart
     
-    write(errunit,*)
+    write(errunit,*) 
+    write(errunit,*) '_______________________________________________________________________'  
+    write(errunit,*) 
+    write(errunit,*) '          Compute neiKDtree'  
+    write(errunit,*) '          -----------------'  
+    write(errunit,*) 
+    write(errunit,*) '_______________________________________________________________________'  
+
     fPeriod    = real(FlagPeriod,8)
     if(FlagPeriod.eq.1) then
        write(errunit,*) '> WARNING: Assuming PERIODIC boundary conditions --> make sure this is correct'
@@ -446,7 +520,7 @@ contains
        write(errunit,*) '> WARNING: Assuming NON PERIODIC boundary conditions --> make sure this is correct'
        periodic = .false.
     end if
-    
+
     if(numero_step.eq.1) then
        if(cdm) then
           write(errunit,*) '> Center of haloes and subhaloes are defined as the particle the closest to the cdm'
@@ -658,7 +732,7 @@ contains
     pos_shift(3) = 0.0d0
     mass_in_kg   = (xlong*ylong*zlong/dble(npart))*mega_parsec**3 &
          &       * omega0*critical_density*hubble**2
-    Hub_pt       = 100.*hubble * sqrt(omega0*(aexp_max/aexp)**3   & 
+    Hub_pt       = 100.d0*hubble * sqrt(omega0*(aexp_max/aexp)**3   & 
          &       + (1-omegaL-omega0)*(aexp_max/aexp)**2 + omegaL)
 
     nvoisins = nMembers
@@ -779,7 +853,7 @@ contains
     type (vector)   :: dr
     type (halo)     :: h
  
-    dr2max  = 0.0
+    dr2max  = 0.0d0
     indexp = first_part(h%my_number)
 
     do while(indexp /= -1)
@@ -899,7 +973,7 @@ contains
 
     else
     
-       maxdens = 0.0
+       maxdens = 0.0d0
        indexp  = first_part(h%my_number)
        do while (indexp /= -1)
           if (density(indexp).gt.maxdens) then
@@ -1044,7 +1118,7 @@ contains
     if (ifirst == 1) then  
        ! epstmp is mean interparticular distance / 20.0 (i.e. smoothing length)
        ! true for tree code but RAMSES and ENZO ?
-       epstmp = (massp/mboxp)**(1./3.) / 20.0
+       epstmp = (massp/mboxp)**(1.d0/3.d0) / 20.d0
        massp2 = massp*massp
        ifirst = 0     
     end if
@@ -1092,24 +1166,24 @@ contains
     real(kind=8)    :: drsm,phsm,epseff,epsinv,dr,tiny,one
 
     tiny = 1.d-19
-    one  = 1.0
+    one  = 1.d0
 
     if (gravsoft == 'harmonic') then
 
        drdotdr  = drdotdr+tiny
-       rinveff  = 1.0/sqrt(drdotdr)
+       rinveff  = 1.d0/sqrt(drdotdr)
        r3inveff = rinveff*rinveff*rinveff
-       epseff   = 0.5*(epsp+epsi)
+       epseff   = 0.5d0*(epsp+epsi)
        if (drdotdr .lt. epseff*epseff) then
-          epsinv   = 1.0/epseff
+          epsinv   = 1.0d0/epseff
           r3inveff = epsinv*epsinv*epsinv
-          rinveff  = 1.5*epsinv-0.5*drdotdr*r3inveff
+          rinveff  = 1.5d0*epsinv-0.5d0*drdotdr*r3inveff
        endif
 
     else if (gravsoft == 'cubsplin') then
 
        dr       = epsp+epsi
-       drdotdr  = drdotdr+tiny*0.25*dr**2
+       drdotdr  = drdotdr + tiny*0.25d0* dr**2
        sdrdotdr = sqrt(drdotdr)
        ! rinveff  = 1.0/sdrdotdr
        ! we never use r3inveff at the mo, disable it.  
@@ -1130,7 +1204,7 @@ contains
              phsm = phsmooth(1+smindex)
           else
              drsm = drdeldrg-smindex
-             phsm = (1.-drsm)*phsmooth(smindex)+drsm*phsmooth(1+smindex)
+             phsm = (1.d0-drsm)*phsmooth(smindex)+drsm*phsmooth(1+smindex)
           endif
        end if
        ! rinveff = phsm*rinveff
@@ -1167,7 +1241,7 @@ contains
 
     ! rescale to get ellipsoid  concentric to principal ellipsoid
     ! which contains all the particles of the halo
-    rmax = 0.0
+    rmax = 0.0d0
     indexp = first_part(h%my_number)
     do while(indexp.gt.0)
        posp%x = pos(indexp,1) - h%p%x
@@ -1183,9 +1257,9 @@ contains
        indexp = linked_list(indexp)
     end do
     
-    amax = rmax * h%sh%a * (1.0 + epsilon)
-    bmax = rmax * h%sh%b * (1.0 + epsilon)
-    cmax = rmax * h%sh%c * (1.0 + epsilon)
+    amax = rmax * h%sh%a * (1.d0 + epsilon)
+    bmax = rmax * h%sh%b * (1.d0 + epsilon)
+    cmax = rmax * h%sh%c * (1.d0 + epsilon)
 
     ! initialize loop quantities
     tabm2        = 0d0
@@ -1221,10 +1295,10 @@ contains
        if (i_ell .lt. nr) then 
           if (allocated(mass)) then 
              tabm2(i_ell) = tabm2(i_ell)+real(mass(indexp),8)
-             tabk2(i_ell) = tabk2(i_ell)+0.5*real(mass(indexp),8)*v2
+             tabk2(i_ell) = tabk2(i_ell)+0.5d0*real(mass(indexp),8)*v2
           else
              tabm2(i_ell) = tabm2(i_ell)+real(massp,8)
-             tabk2(i_ell) = tabk2(i_ell)+0.5*real(massp,8)*v2
+             tabk2(i_ell) = tabk2(i_ell)+0.5d0*real(massp,8)*v2
           endif
        else
           louped_parts = louped_parts + 1
@@ -1250,7 +1324,7 @@ contains
        tabk2(i) = srk
        ! approximation based on appendix B of paper GALICS 1:
        ! better than 10-15 % accuracy on average
-       tabp2(i) = -0.3 * gravconst * tabm2(i)**2 * rf(h%sh%a**2,h%sh%b**2,h%sh%c**2)
+       tabp2(i) = -0.3d0 * gravconst * tabm2(i)**2 * rf(h%sh%a**2,h%sh%b**2,h%sh%c**2)
     end do
     ! correct potential energy estimate for small halos which are calculated by direct summation 
     if (h%ep /= tabp2(nr-1)) tabp2 = tabp2/tabp2(nr-1)*h%ep
@@ -1295,14 +1369,14 @@ contains
     avir      = real(i,8)/real(ttab-1,8)*amax
     bvir      = real(i,8)/real(ttab-1,8)*bmax
     cvir      = real(i,8)/real(ttab-1,8)*cmax
-    rvir      = (avir*bvir*cvir)**(1./3.)
+    rvir      = (avir*bvir*cvir)**(1.d0/3.d0)
     ! assume initial departure from virialization is 100 %
-    virth_old = 1.0
+    virth_old = 1.d0
     do i = ttab-1,0,-1
        ! if region is unbound, it cannot be virialized in the same time 
        if (tab_ekin(i)+tab_epot(i) >= 0.0) cycle
        ! region is bound so compute relative virialization |2*K+P|/|K+P|
-       virth = abs((2.0*tab_ekin(i)+tab_epot(i))/(tab_ekin(i)+tab_epot(i)))
+       virth = abs((2.0d0*tab_ekin(i)+tab_epot(i))/(tab_ekin(i)+tab_epot(i)))
        ! if region is better virialized then update virial quantities
        if (virth < virth_old) then 
           mvir      = tab_mass(i) 
@@ -1310,7 +1384,7 @@ contains
           avir      = min(avir,real(i,8)/real(ttab-1,8)*amax)
           bvir      = min(bvir,real(i,8)/real(ttab-1,8)*bmax)
           cvir      = min(cvir,real(i,8)/real(ttab-1,8)*cmax)
-          rvir      = (avir*bvir*cvir)**(1./3.)
+          rvir      = (avir*bvir*cvir)**(1.d0/3.d0)
           kvir      = tab_ekin(i) 
           pvir      = tab_epot(i)
           virth_old = virth
@@ -1334,8 +1408,8 @@ contains
  
     ! volume of the smallest concentric ellipsoid
     !Hub_pt   = H_f * sqrt(omega_f*(af/aexp)**3 +  omega_c_f*(af/aexp)**2 + omega_lambda_f)
-    volmin   = 4./3.*pi*(amax/real(ttab-1,8))*(bmax/real(ttab-1,8))*(cmax/real(ttab-1,8))
-    if (virth > 0.20 .or. mvir < vir_overdens*rho_mean*4./3.*pi*avir*bvir*cvir) then
+    volmin   = 4d0/3d0*pi*(amax/real(ttab-1,8))*(bmax/real(ttab-1,8))*(cmax/real(ttab-1,8))
+    if (virth > 0.20 .or. mvir < vir_overdens*rho_mean*4d0/3d0*pi*avir*bvir*cvir) then
        do ii = ttab-1,1,-1
           ! assume that the virial mass and radii are obtained when the density inside the ellipsoid 
           ! is greater than vir_overdens * rho_mean AND there is at least one particle inside the outermost
@@ -1350,7 +1424,7 @@ contains
        avir   = real(ii,8)/real(ttab-1,8)*amax
        bvir   = real(ii,8)/real(ttab-1,8)*bmax
        cvir   = real(ii,8)/real(ttab-1,8)*cmax
-       rvir   = (avir*bvir*cvir)**(1./3.)
+       rvir   = (avir*bvir*cvir)**(1.d0/3.d0)
     endif
 
     ! check if virialization conditions were met --> if not set relevant quantities to zero: this is a 
@@ -1393,7 +1467,7 @@ contains
 
     if (profile == 'TSIS') then
        ! for the singular isothermal sphere the profile is defined @ rvir for it is singular at r=0.
-       h%halo_profile%rho_0 = h%datas%mvir / (4.0 * pi * h%datas%rvir**3)
+       h%halo_profile%rho_0 = h%datas%mvir / (4.d0 * pi * h%datas%rvir**3)
        h%halo_profile%r_c   = h%datas%rvir
     else
        write(errunit,*) 'Other profiles than TSIS not yet fully implemented'
@@ -1429,7 +1503,7 @@ contains
 
     real(kind=8) :: temps,x,omm,oml
 
-    temps = 1./sqrt(omm*x**5+(1.0-omm-oml)*x**4+oml*x**2)
+    temps = 1d0/sqrt(omm*x**5 + (1d0-omm-oml)*x**4 + oml*x**2)
 
     return
 
@@ -1442,9 +1516,9 @@ contains
 
     real(kind=8) :: temps,temps_turn_around,x,omm,oml
 
-    temps = omm*x**5+(-omm-oml)*x**4+oml*x**2
+    temps = omm*x**5 + (-omm-oml)*x**4 + oml*x**2
     if (temps > 0.0) then 
-       temps_turn_around = 1./sqrt(temps)
+       temps_turn_around = 1d0/sqrt(temps)
     else
        temps = 0.0
     endif
@@ -1469,7 +1543,7 @@ contains
 
     temp = omm*x + oml/x**2 - (omm+oml)
     if (temp .gt. 0.0) then
-       dtda_turn_around = sqrt(1./temp)
+       dtda_turn_around = sqrt(1d0/temp)
     else
        dtda_turn_around = 0.0
     end if
@@ -1536,7 +1610,7 @@ contains
     oml  = omega_lambda_f
     ! age0 is the age of the universe @ the beginning of the simulation (in Gyr)
     call qromo(temps,omm,oml,(af/ai),real(10001.,8),somme0,midpnt) 
-    age0 = 977.78*somme0/H_f            
+    age0 = 977.78d0 * somme0/H_f            
 
     ! age1 is the time between the beginning of the simulation and the current timestep (in Gyr)
     if (aexp /= ai) then 
@@ -1544,7 +1618,7 @@ contains
     else
        somme1 = 0.0
     endif
-    age1 = 977.78*somme1/H_f 
+    age1 = 977.78d0 * somme1/H_f 
 
     ! finally the age of the universe is the sum 
     age_univ = age0+age1  
@@ -1552,13 +1626,14 @@ contains
     write(errunit,*)
     write(errunit,*) '> Current values of parameters: '
     write(errunit,*) '> ----------------------------- '
-    write(errunit,*)
-    write(errunit,*) '> Redshift                    : ',af/aexp-1.
+   !  write(errunit,*)
+    write(errunit,*) '> aexp                        : ',aexp
+    write(errunit,*) '> Redshift                    : ',af/aexp-1.d0
     write(errunit,*) '> Age of the Universe (Gyr)   : ',age_univ
 
     Hub_pt   = H_f * sqrt(omega_f*(af/aexp)**3 +  omega_c_f*(af/aexp)**2 + omega_lambda_f)
     Lbox_pt  = Lboxp*(aexp/ai)
-    Lbox_pt2 = Lbox_pt / 2.0
+    Lbox_pt2 = Lbox_pt / 2d0
 
     write(errunit,*) '> Hubble Parameter  (km/s/Mpc): ',Hub_pt
     write(errunit,*) '> Box Length (Mpc)            : ',Lbox_pt
@@ -1579,22 +1654,24 @@ contains
     real(kind=8) :: a,b,eta,omega_maxexp,age,reduce,cubic
     
     ! convert age of universe from Gyr back into inverse Hubble parameter units
-    age       = age_univ/977.78*H_f
+    age       = age_univ / 977.78d0 * H_f
     ! compute the overdensity needed to reach maximum expansion by half the age of the universe
     omega_maxexp = omega_f
-    call collapse(age/2.0,omega_maxexp,1.d-6)
+    call collapse(age/2.0d0,omega_maxexp,1.d-6)
     ! calculate how far an object collapses to virial equilibrium
-    eta = 2.0*omega_lambda_f/omega_maxexp*(af/aexp)**3
+    eta = 2.0d0*omega_lambda_f/omega_maxexp*(af/aexp)**3
     if (eta == 0.0) then
-       reduce = 0.5
+       reduce = 0.5d0
     else
-       a      = 2.0*eta
-       b      = -(2.0+eta)
+       a      = 2.0d0*eta
+       b      = -(2.0d0+eta)
        reduce = cubic(a,0.d0,b,1.d0)
     end if
     
     vir_overdens = omega_maxexp/omega_f/reduce**3*(aexp/af)**3
     rho_mean     = mboxp/Lbox_pt**3
+    write(errunit,*) '> Virial overdensity             :',vir_overdens
+    write(errunit,*) '> Mean density (1e11 M_sun/Mpc3) :',rho_mean
 
     return
     
@@ -1622,12 +1699,12 @@ contains
   
     external midpnt
     
-    age  = -1.0  ! impossible value
+    age  = -1.0d0  ! impossible value
     omax = omax0
     omin = omin0
     oml  = omega_lambda_f
     do while (abs(age-age0) .gt. acc*age0 .and. omax-omin .gt. acc*omm)
-       omm = 0.5*(omax+omin)
+       omm = 0.5d0*(omax+omin)
        call qromo(temps_turn_around,omm,oml,real(101,8),real(10001,8),age_f,midpnt)
        call qromo(temps_turn_around,omm,oml,real(1,8),real(101,8),age,midpnt)
        if (age+age_f .gt. age0) then
@@ -1667,7 +1744,7 @@ contains
        ! EP = -3/5 G M^2 Rf, 
        ! with Rf = 0.5 * Int_0^infty dt/sqrt((t+x)(t+y)(t+z)) = 0.5 * rf_numrec
        ! NB : rf_numrec returns RF in inverse Mpc (because x is in Mpc^2)
-       h%ep = (-0.3) * gravconst * h%m**2 * rf(h%sh%a**2,h%sh%b**2,h%sh%c**2)
+       h%ep = (-0.3d0) * gravconst * h%m**2 * rf(h%sh%a**2,h%sh%b**2,h%sh%c**2)
     else
        indexp = first_part(h%my_number)
        ped    = 0d0
@@ -1705,7 +1782,7 @@ contains
        endif
        indexp  = linked_list(indexp)
     end do
-    h%ek = 0.5*real(ked,8)
+    h%ek = 0.5d0*real(ked,8)
     ! get total energy 
     h%et = h%ek + h%ep
     
@@ -1920,7 +1997,7 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
 
     hl                  = h%L%x**2 + h%L%y**2 + h%L%z**2
     hl                  = sqrt(hl)        
-    spin                = hl * sqrt(abs(h%et)) / h%m**2.5
+    spin                = hl * sqrt(abs(h%et)) / h%m**2.5d0
     spin                = spin / gravconst
     h%spin              = spin
 
@@ -2049,10 +2126,10 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
     integer(kind=4) :: i
 
     do i = 1,nshells
-       L(i)%x = 0.0
-       L(i)%y = 0.0
-       L(i)%z = 0.0
-       m(i)   = 0.0
+       L(i)%x = 0d0
+       L(i)%y = 0d0
+       L(i)%z = 0d0
+       m(i)   = 0d0
     end do
     indexp = first_part(h%my_number)
     do while(indexp /= -1)

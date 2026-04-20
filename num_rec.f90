@@ -7,7 +7,7 @@ subroutine qromo(func,omm,oml,a,b,ss,choose)
   real(kind=8), external :: func
   integer(kind=4),parameter :: jmax=14,k=5,km=k-1,jmaxp=jmax+1
   integer(kind=4)           :: j
-  real(kind=8),parameter    :: eps=1e-6
+  real(kind=8),parameter    :: eps=1d-6
   real(kind=8)              :: s(jmaxp),h(jmaxp),a,b,ss,dss,omm,oml
   external choose      
 
@@ -20,7 +20,7 @@ subroutine qromo(func,omm,oml,a,b,ss,choose)
         if (abs(dss) .lt. eps*abs(ss)) return
      endif
      s(j+1) = s(j)
-     h(j+1) = h(j)/9.
+     h(j+1) = h(j)/9.d0
   enddo
 
   stop '> too many steps in qromo'
@@ -86,13 +86,13 @@ subroutine midpnt(func,omm,oml,a,b,s,n)
   real(kind=8), external :: func
 
   if (n .eq. 1) then
-     s    = (b-a)*func(0.5*(a+b),omm,oml)
+     s    = (b-a)*func(0.5d0*(a+b),omm,oml)
      it   = 1
   else
      tnm  = it
-     del  = (b-a)/(3.*tnm)
+     del  = (b-a)/(3.d0*tnm)
      ddel = del+del
-     x    = a+0.5*del
+     x    = a+0.5d0*del
      sum  = 0.
      do j = 1,it
         sum = sum+func(x,omm,oml)
@@ -100,7 +100,7 @@ subroutine midpnt(func,omm,oml,a,b,s,n)
         sum = sum+func(x,omm,oml)
         x   = x+del
      enddo
-     s  = (s+(b-a)*sum/tnm)/3.
+     s  = (s+(b-a)*sum/tnm)/3.d0
      it = 3*it
   endif
 
@@ -144,52 +144,52 @@ subroutine jacobi(a,np,d,v,nrot)
   integer(kind=4)           :: i,ip,iq,j
   real(kind=8)              :: c,g,h,s,sm,t,tau,theta,tresh,b(nmax),z(nmax)
 
-  v = 0.
+  v = 0.d0
   do ip = 1,np
-     v(ip,ip) = 1.
+     v(ip,ip) = 1.d0
   end do
-  z = 0.
+  z = 0.d0
   do ip = 1,np
      b(ip) = a(ip,ip)
      d(ip) = b(ip)
   end do
   nrot = 0
   do i = 1,50
-     sm = 0.
+     sm = 0.d0
      do ip = 1,np-1
         do iq = ip+1,np
            sm = sm+abs(a(ip,iq))
         end do
      end do
-     if (sm .eq. 0.) return
+     if (sm .eq. 0.d0) return
      if (i .lt. 4) then
-        tresh = 0.2*sm/np**2
+        tresh = 0.2d0*sm/real(np**2,8)
      else
-        tresh = 0.
+        tresh = 0.d0
      endif
      do ip = 1,np-1
         do iq = ip+1,np
-           g = 100.*abs(a(ip,iq))
+           g = 100.d0*abs(a(ip,iq))
            if ((i .gt. 4) .and. (abs(d(ip))+g .eq. abs(d(ip))) .and. (abs(d(iq))+g .eq. abs(d(iq)))) then
-              a(ip,iq) = 0.
+              a(ip,iq) = 0.d0
            else if (abs(a(ip,iq)) .gt. tresh) then
               h = d(iq)-d(ip)
               if (abs(h)+g .eq. abs(h)) then
                  t     = a(ip,iq)/h
               else
-                 theta = 0.5*h/a(ip,iq)
-                 t     = 1./(abs(theta)+sqrt(1.+theta**2))
+                 theta = 0.5d0*h/a(ip,iq)
+                 t     = 1.d0/(abs(theta)+sqrt(1.d0+theta**2))
                  if (theta .lt. 0.0) t = -t
               endif
-              c        = 1./sqrt(1+t**2)
+              c        = 1.d0/sqrt(1.d0+t**2)
               s        = t*c
-              tau      = s/(1.+c)
+              tau      = s/(1.d0+c)
               h        = t*a(ip,iq)
               z(ip)    = z(ip)-h
               z(iq)    = z(iq)+h
               d(ip)    = d(ip)-h
               d(iq)    = d(iq)+h
-              a(ip,iq) = 0.0
+              a(ip,iq) = 0.0d0
               do j = 1,ip-1
                  g       = a(j,ip)
                  h       = a(j,iq)
@@ -221,7 +221,7 @@ subroutine jacobi(a,np,d,v,nrot)
      do ip = 1,np
         b(ip) = b(ip)+z(ip)
         d(ip) = b(ip)
-        z(ip) = 0.0
+        z(ip) = 0.0d0
      end do
   end do
 
@@ -324,7 +324,7 @@ function rf(x,y,z)
   implicit none 
 
   real(kind=8)           :: rf,x,y,z
-  real(kind=8),parameter :: errtol=.08,tiny=1.5e-38,big=3.e37,third=1./3.,c1=1./24.,c2=.1,c3=3./44.,c4=1./14.
+  real(kind=8),parameter :: errtol=.08d0,tiny=1.5d-38,big=3.d37,third=1.d0/3.d0,c1=1.d0/24.d0,c2=.1d0,c3=3.d0/44.d0,c4=1.d0/14.d0
   real(kind=8)           :: alamb,ave,delx,dely,delz,e2,e3,sqrtx,sqrty,sqrtz,xt,yt,zt
 
   if (min(x,y,z) < 0.0 .or. min(x+y,x+z,y+z) < tiny .or. max(x,y,z) > big) stop 'invalid arguments in rf'
@@ -337,9 +337,9 @@ function rf(x,y,z)
   sqrty = sqrt(yt)
   sqrtz = sqrt(zt)
   alamb = sqrtx*(sqrty+sqrtz)+sqrty*sqrtz
-  xt    = .25*(xt+alamb)
-  yt    = .25*(yt+alamb)
-  zt    = .25*(zt+alamb)
+  xt    = 0.25d0*(xt+alamb)
+  yt    = 0.25d0*(yt+alamb)
+  zt    = 0.25d0*(zt+alamb)
   ave   = third*(xt+yt+zt)
   delx  = (ave-xt)/ave
   dely  = (ave-yt)/ave
@@ -347,7 +347,7 @@ function rf(x,y,z)
   if (max(abs(delx),abs(dely),abs(delz)) .gt. errtol) goto 1
   e2    = delx*dely-delz**2
   e3    = delx*dely*delz
-  rf    = (1.+(c1*e2-c2-c3*e3)*e2+c4*e3)/sqrt(ave)
+  rf    = (1.d0 + (c1*e2-c2-c3*e3)*e2+c4*e3)/sqrt(ave)
 
   return
 
@@ -370,41 +370,41 @@ function cubic(a1,a2,a3,a4)
   real(kind=8) :: a1,a2,a3,a4,cubic
   real(kind=8) :: a,b,d,r,theta,pi,ar,ai,y,y1,y2,y3,p,q
 
-  if (a1 .eq. 0.0) then
+  if (a1 .eq. 0.d0) then
      stop '> ERROR: Quadratic/linear equation passed to cubic function'
   end if
 
-  p = a3/a1 - (a2/a1)**2/3.0
-  q = a4/a1 - a2*a3/a1**2/3.0 + 2.0*(a2/a1)**3/27.0
-  d = p**3/27.0 + q**2/4.0
+  p = a3/a1 - (a2/a1)**2 / 3.0d0
+  q = a4/a1 - a2*a3/a1**2/3.0d0 + 2.0d0*(a2/a1)**3/27.0d0
+  d = p**3/27.0d0 + q**2/4.0d0
 
-  if (d .gt. 0.0) then
-     a = -0.5*q + sqrt(d)
-     b = -0.5*q - sqrt(d)
-     if (a .gt. 0.0) then
-        a = a**(1.0/3.0)
+  if (d .gt. 0.d0) then
+     a = -0.5d0*q + sqrt(d)
+     b = -0.5d0*q - sqrt(d)
+     if (a .gt. 0.d0) then
+        a = a**(1.d0/3.d0)
      else
-        a = - (-a)**(1.0/3.0)
+        a = - (-a)**(1.d0/3.d0)
      end if
-     if (b .gt. 0.0) then
-        b = b**(1./3.d0)
+     if (b .gt. 0.d0) then
+        b = b**(1.d0/3.d0)
      else
         b = - (-b)**(1.d0/3.d0)
      end if
      y = a + b
   else
-     ar    = -0.5*q
+     ar    = -0.5d0*q
      ai    = sqrt(-d)
-     r     = (ar**2+ai**2)**(1.0/6.0)
+     r     = (ar**2+ai**2)**(1.d0/6.d0)
 !    atan2 is arctan
      theta = atan2(ai,ar)
-     y1    = 2.0 * r * cos(theta/3.0) - a2/a1/3.0
+     y1    = 2.0d0 * r * cos(theta/3.d0) - a2/a1/3.d0
      y     = y1
-     pi    = 4.0*atan(1.0)
-     y2    = 2.0 * r * cos(theta/3.0+2.0*pi/3.0) - a2/a1/3.0
-     if (y .lt. 0.0 .or. (y2 .gt. 0.0 .and. y2 .lt. y)) y = y2
-     y3    = 2.0 * r * cos(theta/3.0-2.*pi/3.0) - a2/a1/3.0
-     if (y .lt. 0.0 .or. (y3 .gt. 0.0 .and. y3 .lt. y)) y = y3
+     pi    = 4.d0*atan(1.0d0)
+     y2    = 2.0d0 * r * cos(theta/3.d0+2.d0*pi/3.d0) - a2/a1/3.d0
+     if (y .lt. 0.d0 .or. (y2 .gt. 0.d0 .and. y2 .lt. y)) y = y2
+     y3    = 2.0d0 * r * cos(theta/3.d0-2.d0*pi/3.d0) - a2/a1/3.d0
+     if (y .lt. 0.d0 .or. (y3 .gt. 0.d0 .and. y3 .lt. y)) y = y3
   end if
 
   cubic = y
@@ -501,9 +501,9 @@ FUNCTION ran2(idum)
 
   integer :: idum,IM1,IM2,IMM1,IA1,IA2,IQ1,IQ2,IR1,IR2,NTAB,NDIV
   real(kind=8) :: ran2,AM,EPS,RNMX
-  parameter (IM1=2147483563,IM2=2147483399,AM=1./IM1,IMM1=IM1-1, &
+  parameter (IM1=2147483563,IM2=2147483399,AM=1.d0/IM1,IMM1=IM1-1, &
  &   IA1=40014,IA2=40692,IQ1=53668,IQ2=52774,IR1=12211,IR2=3791, &
- &   NTAB=32,NDIV=1+IMM1/NTAB,EPS=1.2e-7,RNMX=1.-EPS)
+ &   NTAB=32,NDIV=1+IMM1/NTAB,EPS=1.2d-7,RNMX=1.d0-EPS)
   integer :: idum2,j,k,iv(NTAB),iy
   save iv,iy,idum2
   data idum2/123456789/, iv/NTAB*0/, iy/0/

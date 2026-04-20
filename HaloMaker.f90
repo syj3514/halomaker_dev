@@ -23,7 +23,7 @@ program HaloMaker
   write(errunit,*) ' horizon v1.0     :        J. Devriendt & D. Tweed   (2006)            '
   write(errunit,*) ' horizon v2.0     :        J. Devriendt & D. Tweed   (2007)            '
   write(errunit,*) ' horizon v2.0.2   :        J. Devriendt, D. Tweed & J.Blaizot (2008)   '
-  write(errunit,*) ' horizon v3       :        S. Jeon                   (2026)            '
+  write(errunit,*) ' horizon python   :        S. Jeon                   (2026)            '
   write(errunit,*) 
   write(errunit,*) '_______________________________________________________________________'  
   write(errunit,*) 
@@ -31,9 +31,23 @@ program HaloMaker
   ! get directory where to input/output the data
   call getarg(1,data_dir)
   ! initialize cosmological and technical parameters of the N_Body simulation 
+  write(errunit,*) 
+  write(errunit,*) '_______________________________________________________________________'  
+  write(errunit,*) 
+  write(errunit,*) '          Initialization'  
+  write(errunit,*) '          --------------'  
+  write(errunit,*)
+  write(errunit,*) '_______________________________________________________________________'  
   call init
 
   ! loop over snapshots
+  write(errunit,*) 
+  write(errunit,*) '_______________________________________________________________________'  
+  write(errunit,*) 
+  write(errunit,*) '          Loop over snapshots'  
+  write(errunit,*) '          -------------------'  
+  write(errunit,*)
+  write(errunit,*) '_______________________________________________________________________'  
   do numero_step=1,nsteps
      call new_step
      write(errunit,*)numero_step,' of ',nsteps

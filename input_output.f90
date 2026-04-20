@@ -1,8 +1,27 @@
 module input_output
 
   use halo_defs
+  use iso_c_binding
 
   public
+
+
+   interface
+      function c_chmod(c_path, c_mode) bind(C, name="chmod") result(c_ret)
+         import :: c_char, c_int
+         character(kind=c_char), intent(in) :: c_path(*)
+         integer(c_int), value, intent(in) :: c_mode
+         integer(c_int) :: c_ret
+      end function c_chmod
+
+      function c_chown(c_path, c_owner, c_group) bind(C, name="chown") result(c_ret)
+         import :: c_char, c_int
+         character(kind=c_char), intent(in) :: c_path(*)
+         integer(c_int), value, intent(in) :: c_owner
+         integer(c_int), value, intent(in) :: c_group
+         integer(c_int) :: c_ret
+      end function c_chown
+   end interface
 
 contains
 
@@ -72,7 +91,7 @@ contains
        !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
 
        omega_t  = omega_f*(af/aexp)**3
-       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+       omega_t  = omega_t/(omega_t + (1.d0 - omega_f - omega_lambda_f)*(af/aexp)**2 + omega_lambda_f)
 
     else if (type == 'Ra3') then
 
@@ -90,7 +109,7 @@ contains
        !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
 
        omega_t  = omega_f*(af/aexp)**3
-       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+       omega_t  = omega_t/(omega_t + (1.d0 - omega_f - omega_lambda_f)*(af/aexp)**2 + omega_lambda_f)
 
     else if (type == 'Ra4') then
 
@@ -108,7 +127,7 @@ contains
        !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
 
        omega_t  = omega_f*(af/aexp)**3
-       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+       omega_t  = omega_t/(omega_t+(1.d0 - omega_f - omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
 
     else if (type == 'Nzo') then
 
@@ -126,7 +145,7 @@ contains
        !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
        
        omega_t  = omega_f*(af/aexp)**3
-       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+       omega_t  = omega_t/(omega_t+(1.d0 - omega_f - omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
 #else
        write(errunit,*) '> You need to compile with option HDF to read Enzo outputs'
        stop
@@ -148,7 +167,7 @@ contains
        !              omega_f*(1+z)^3+(1-omega_f-omega_lambda_f)*(1+z)^2+omega_lambda_f
 
        omega_t  = omega_f*(af/aexp)**3
-       omega_t  = omega_t/(omega_t+(1.-omega_f-omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
+       omega_t  = omega_t/(omega_t+(1.d0 - omega_f - omega_lambda_f)*(af/aexp)**2+omega_lambda_f)
  
     else
        write(errunit,*) '> Don''t know the snapshot format: ''',type,''''
@@ -195,6 +214,7 @@ contains
     else
        open(unit=unit,file=file,status='old',position='append')
     end if
+    call set_file_mode_owner(file, fchmod, uid, gid)
 
     return
 
@@ -358,7 +378,7 @@ contains
 #ifdef Test_Gd
           do itype = 1,6
              write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-             write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+             write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype),8)
           end do
           write(errunit,*)
 #endif
@@ -372,7 +392,7 @@ contains
              write(errunit,*) '> Some particles have not been accounted for.'
              do itype = 1,6
                 write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype),8)
              end do
              write(errunit,*) '> Make sure this is correct'
              write(errunit,*)
@@ -386,7 +406,7 @@ contains
 #else
              do itype = 1,6
                 write(errunit,'(1x,a,i1,1x,a1,1x,i10)') '> Tot nb of particles type ',itype,':',io_header%Vnpart_tot(itype)
-                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype))
+                write(errunit,'(1x,a,i1,1x,a1,1x,e10.3)') '> mass for particles type  ',itype,':',real(io_header%massarr(itype),8)
              end do
              write(errunit,*)
              write(errunit,*) '> WARNING: interpreting type 2 particles as high res DM particles '
@@ -892,7 +912,7 @@ contains
 
     ! Convert units from enzo units
     !   positions: from 0..1 so --> get them between -0.5 and + 0.5
-    pos       = pos - 0.5
+    pos       = pos - 0.5d0
     !   peculiar velocities: convert to km/s
     !   mass: multiply by omega_f/(omega_f-omega_b), which we do not have so we do the sum
     vel       = vel*vel_conversion/1.0e5  ! vel_conversion changes to cm/s, so divide by 1e5 to get km/s
@@ -910,7 +930,7 @@ contains
     ! if the mass difference between low res and high res is above 1 %
     ! otherwise, consider all the particles have the same mass and set it to max 
     ! value to avoid later contamination flags
-    if (minlrmrat .ge. 1.01) then 
+    if (minlrmrat .ge. 1.01d0) then 
        massp  = minval(mass)
     else
        massp  = maxval(mass)
@@ -997,11 +1017,7 @@ contains
     integer(kind=4)             :: nattributes,npart_star,i,ip,n,dsgdata,dsgdims
     integer(kind=4)             :: grid_start_index,grid_end_index
     integer(kind=4),allocatable :: ibuffer(:),itype(:)
-#ifdef r8
     real(kind=8),allocatable    :: pbuffer(:,:)
-#else
-    real(kind=8),allocatable    :: pbuffer(:,:)
-#endif
     real(kind=8),allocatable    :: vbuffer(:,:),mbuffer(:)
     real(kind=8)                :: delta_x,cell_volume,grid_left_edge,grid_right_edge
     external dsgdata,dsgdims
@@ -1159,9 +1175,9 @@ contains
     implicit none
 
     character(len=*)            :: repository
-    integer(kind=4)             :: ndim,npart,idim,icpu,ipos,ncpu,i,ipar
+    integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar
     integer(kind=4)             :: ncpu2,npart2,ndim2
-    integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
+    integer(kind=4)             :: nx,ny,nz,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:)
     real(kind=8)                :: boxlen,tco,aexp_ram,hexp
     real(kind=8)                :: omega_m,omega_l,omega_k,omega_b
@@ -1206,7 +1222,7 @@ contains
        !write(errunit,995) omega_m,omega_l,omega_k,omega_b
     end if
     ! use approximate comv from cm to Mpc to match Romain's conversion... 
-    Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
+    Lboxp          = boxlen*scale_l/3.08d24/aexp_ram ! converts cgs to Mpc comoving
     !write(errunit,*) 'af,hf,lboxp,ai,aexp',af,h_f,lboxp,ai,aexp_ram
     aexp           = aexp_ram*af  
     omega_f        = omega_m+omega_b
@@ -1278,9 +1294,9 @@ contains
        ! now sort DM particles in ascending id order
        do ipar=1,npart2 
           ! put all positions between -0.5 and 0.5
-          pos(idp(ipar),1:ndim) = tmpp(ipar,1:ndim) - 0.5
+          pos(idp(ipar),1:ndim) = tmpp(ipar,1:ndim) - 0.5d0
           ! convert code units to km/s 
-          vel(idp(ipar),1:ndim) = tmpv(ipar,1:ndim)*scale_l/scale_t*1e-5
+          vel(idp(ipar),1:ndim) = tmpv(ipar,1:ndim)*scale_l/scale_t*1d-5
           mass(idp(ipar))       = tmpm(ipar)
        end do
        deallocate(tmpp,tmpv,tmpm,idp)
@@ -1317,7 +1333,7 @@ subroutine read_ramses_new(repository)
 !!$    integer(kind=8)             :: npart
     integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar, funit
     integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar,npart_tmp_private
-    integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
+    integer(kind=4)             :: nx,ny,nz,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
     real(kind=8)                :: boxlen,tco,aexp_ram,hexp
     real(kind=8)                :: omega_m,omega_l,omega_k,omega_b
@@ -1403,10 +1419,10 @@ subroutine read_ramses_new(repository)
        end do
 2      close(10)
     endif
-    write(errunit,*) " > From info file:",trim(nomfich)
+    write(errunit,*) "> From info file:",trim(nomfich)
     write(errunit,991) ncpu,ndim,nstep_coarse
     write(errunit,993) nlevelmax,ngridmax
-    write(errunit,997) boxlen*scale_l/3.08e24
+    write(errunit,997) boxlen*scale_l/3.08d24
     write(errunit,994) tco,aexp_ram,hexp
     write(errunit,995) omega_m,omega_l,omega_k,omega_b
 991 format(' >     ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
@@ -1416,7 +1432,7 @@ subroutine read_ramses_new(repository)
 997 format(' >     boxlen=',1pe10.3,' Mpc')
 
     !write(errunit,*) 'scale_l,scale_d,scale_t: ',scale_l,scale_d,scale_t
-    Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
+    Lboxp          = boxlen*scale_l/3.08d24/aexp_ram ! converts cgs to Mpc comoving
     !write(errunit,*) 'af,hf,lboxp,ai,aexp: ',af,h_f,lboxp,ai,aexp_ram
     aexp           = aexp_ram*af  
     omega_f        = omega_m
@@ -1464,7 +1480,7 @@ subroutine read_ramses_new(repository)
     npart   = npart - nstar
     nbodies = npart
     write(errunit,*)
-    write(errunit,*) " > From Part file:",trim(nomfich)
+    write(errunit,*) "> From Part file:",trim(nomfich)
     write(errunit,*)'> Found ',npart,'non-stellar particles'
     write(errunit,*)'> Found ',nstar,' star particles'
     write(errunit,*)'> Reading positions, velocities and masses...'
@@ -1524,7 +1540,7 @@ subroutine read_ramses_new(repository)
        !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
        ! now sort DM particles in ascending id order and get rid of stars !!!
        call omp_set_num_threads(nbPes)
-       if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
+      !  if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
        !$OMP PARALLEL PRIVATE(ipar, npart_tmp_private) SHARED(pos_tmp, vel_tmp, mass_tmp)
        npart_tmp_private = 0
        !$OMP DO
@@ -1539,7 +1555,7 @@ subroutine read_ramses_new(repository)
                 stop
              end if
              ! put all positions between -0.5 and 0.5
-             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
+             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5d0
              ! convert code units to km/s 
              vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1d-5
              mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
@@ -1605,7 +1621,7 @@ subroutine read_ramses_nnew(repository)
 !!$    integer(kind=8)             :: npart
     integer(kind=4)             :: ndim,idim,icpu,ipos,ncpu,i,ipar,funit
     integer(kind=4)             :: ncpu2,npart2,ndim2,idum,nout,nsink,nstar,npart_tmp_private
-    integer(kind=4)             :: nx,ny,nz,nlevelmax,ngridmax,nstep_coarse
+    integer(kind=4)             :: nx,ny,nz,ngridmax,nstep_coarse
     integer(kind=4),allocatable :: idp(:),llp(:)
     integer(kind=1),allocatable :: fam(:),tag(:)
     real(kind=8)                :: boxlen,tco,aexp_ram,hexp
@@ -1694,7 +1710,7 @@ subroutine read_ramses_nnew(repository)
     write(errunit,*) " > From info file:",trim(nomfich)
     write(errunit,991) ncpu,ndim,nstep_coarse
     write(errunit,993) nlevelmax,ngridmax
-    write(errunit,997) boxlen*scale_l/3.08e24
+    write(errunit,997) boxlen*scale_l/3.08d24
     write(errunit,994) tco,aexp_ram,hexp
     write(errunit,995) omega_m,omega_l,omega_k,omega_b
 991 format(' >     ncpu=',i6,' ndim=',i1,' nstep_coarse=',i6)
@@ -1704,7 +1720,7 @@ subroutine read_ramses_nnew(repository)
 997 format(' >     boxlen=',1pe10.3,' Mpc')
 
     !write(errunit,*) 'scale_l,scale_d,scale_t: ',scale_l,scale_d,scale_t
-    Lboxp          = boxlen*scale_l/3.08e24/aexp_ram ! converts cgs to Mpc comoving
+    Lboxp          = boxlen*scale_l/3.08d24/aexp_ram ! converts cgs to Mpc comoving
     !write(errunit,*) 'af,hf,lboxp,ai,aexp: ',af,h_f,lboxp,ai,aexp_ram
     aexp           = aexp_ram*af  
     omega_f        = omega_m
@@ -1818,7 +1834,7 @@ subroutine read_ramses_nnew(repository)
        !write(errunit,*) 'min max, id',minval(idp),maxval(idp)
        ! now sort DM particles in ascending id order and get rid of stars !!!
        call omp_set_num_threads(nbPes)
-       if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
+      !  if(verbose) write(errunit,*) "[OMP] sort DM particles with ncore=",nbPes
        !$OMP PARALLEL PRIVATE(ipar, npart_tmp_private) SHARED(pos_tmp, vel_tmp, mass_tmp)
        npart_tmp_private = 0
        !$OMP DO
@@ -1833,7 +1849,7 @@ subroutine read_ramses_nnew(repository)
                 stop
              end if
              ! put all positions between -0.5 and 0.5
-             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5
+             pos_tmp(idp(ipar),1:ndim) = real(tmpp(ipar,1:ndim),8) - 0.5d0
              ! convert code units to km/s 
              vel_tmp(idp(ipar),1:ndim) = real(tmpv(ipar,1:ndim),8)*scale_l/scale_t*1d-5
              mass_tmp(idp(ipar))       = real(tmpm(ipar),8)
@@ -1961,7 +1977,22 @@ subroutine read_ramses_nnew(repository)
     endif
 
   end subroutine title2
-  
+
+  integer function oct2int(str) result(val)
+    implicit none
+    character(len=*), intent(in) :: str
+    integer :: i, digit
+
+    val = 0
+    do i = 1, len_trim(str)
+        digit = iachar(str(i:i)) - iachar('0')
+        if (digit < 0 .or. digit > 7) then
+            print *, "Invalid octal digit:", str(i:i)
+            stop
+        end if
+        val = val * 8 + digit
+    end do
+  end function oct2int
 
 !***********************************************************************
   subroutine write_tree_brick
@@ -1990,6 +2021,7 @@ subroutine read_ramses_nnew(repository)
     if(dump_dms)then
        nchar   = TRIM(file_num)
        call system('mkdir HAL_'//TRIM(nchar))
+       call set_file_mode_owner('HAL_'//TRIM(nchar), dchmod, uid, gid)
     endif
 
     done = .false.
@@ -1998,6 +2030,7 @@ subroutine read_ramses_nnew(repository)
        write(file,'(a,a)') trim(data_dir),'resim_masses.dat'
        unitfile = 44
        open(unitfile,file=file,form='unformatted',status='unknown')
+       call set_file_mode_owner(file, fchmod, uid, gid)
        write(unitfile) nbodies
        write(unitfile) mass
        close(unitfile)     
@@ -2075,6 +2108,7 @@ subroutine read_ramses_nnew(repository)
     enddo
 
     close(unitfile)
+    call set_file_mode_owner(filename, fchmod, uid, gid)
 
     return
 
@@ -2193,6 +2227,29 @@ subroutine read_ramses_nnew(repository)
 
 !***********************************************************************
 !///////////////////////////////////////////////////////////////////////
+
+   subroutine set_file_mode_owner(path, c_fchmod, c_uid, c_gid)
+      implicit none
+      character(len=*), intent(in) :: path
+      integer, intent(in) :: c_fchmod, c_uid, c_gid
+      character(kind=c_char,len=:), allocatable :: cpath
+      integer(c_int) :: ierr
+
+      cpath = trim(path)//c_null_char
+
+      if (c_fchmod /= -1) then
+         ierr = c_chmod(cpath, int(c_fchmod, c_int))
+         if (ierr /= 0) then
+               write(*,'(a,1x,a)') "chmod failed:", trim(path)
+         end if
+      end if
+      if (c_uid /= -1 .or. c_gid /= -1) then
+         ierr = c_chown(cpath, int(c_uid, c_int), int(c_gid, c_int))
+         if (ierr /= 0) then
+               write(*,'(a,1x,a)') "chown failed:", trim(path)
+         end if
+      end if
+   end subroutine set_file_mode_owner
 
 end module input_output
 

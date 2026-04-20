@@ -314,15 +314,20 @@
 module neiKDtree
   
   use halo_defs
+  use input_output
   integer(kind=8)::ncall         !YDdebug
   integer(kind=8)::icolor_select !YDdebug
+  integer :: tqdm0, tqdmrate, tqdm_iprinted
   contains
 
 !=======================================================================
 subroutine compute_adaptahop 
 !=======================================================================
-
   implicit none
+  
+  integer(kind=4) :: ttt0, ttt1, tttrate
+  real(kind=8)    :: dtdtdt
+  
   
   call change_pos
   ! action neighbors
@@ -335,6 +340,9 @@ subroutine compute_adaptahop
   ! check that we have halos
   call count_halos
   if(nb_of_halos.gt.0) then
+     if(verbose) write(errunit,*) ''
+     if(verbose) write(errunit,*) 'Select halos and subhalos...'
+     call system_clock(count=ttt0, count_rate=tttrate)
      ! reinit halo and subhalo count
      nb_of_halos    = 0
      nb_of_subhalos = 0
@@ -351,6 +359,9 @@ subroutine compute_adaptahop
      case default
         write(errunit,*) '> could not recognise selection method:',method
      end select
+     call system_clock(count=ttt1, count_rate=tttrate)
+     dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+     if (verbose) write(errunit,'(A,F10.2,A)') " --> ",dtdtdt," seconds to select halos"
   else
      deallocate(node)
   end if
@@ -396,7 +407,7 @@ subroutine init_adaptahop
   omegaL   = omega_lambda_f
   omega0   = omega_f
   aexp_max = af
-  hubble   = H_f*1e-2
+  hubble   = H_f*1d-2
   boxsize2 = Lf
   xlong    = boxsize2
   ylong    = xlong
@@ -639,6 +650,7 @@ subroutine select_with_DP_method
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
      open(unit=120,form='formatted',status='unknown',file='struct_tree.dat')
+     call set_file_mode_owner('struct_tree.dat', fchmod, uid, gid)
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
            write(120,*) '---------'
@@ -692,7 +704,7 @@ subroutine select_with_MS_method
 !  real(kind=8)    : masstest
   integer(kind=4), allocatable :: npartcheck(:)
 
-  mass_acc = 1.0e-2
+  mass_acc = 1.0d-2
 
   if(verbose) write(errunit,*) 'Using MS method'
 
@@ -877,6 +889,7 @@ subroutine select_with_MS_method
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
      open(unit=120,form='formatted',status='unknown',file='struct_tree.dat')
+     call set_file_mode_owner('struct_tree.dat', fchmod, uid, gid)
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
            write(120,*) '---------'
@@ -933,7 +946,7 @@ subroutine select_with_BH_method
   character(len=20) :: filelast
   logical           :: ok ! TEST LINE
  
-  mass_acc = 1.0e-2
+  mass_acc = 1.0d-2
 
   if(numero_step == 1) then
      allocate(ex_liste_parts(nbodies))
@@ -1224,6 +1237,7 @@ subroutine select_with_BH_method
   if(megaverbose) then
      ! For test we shall output the structure tree in file struct_tree.dat'
      open(unit=120,form='formatted',status='unknown',file='struct_tree_BHM.dat')
+     call set_file_mode_owner('struct_tree_BHM.dat', fchmod, uid, gid)
      do istruct = 1, nstruct
         if(mother(istruct).le.0) then
            write(120,*) '---------'
@@ -1408,7 +1422,10 @@ subroutine compute_mean_density_and_np
   real(kind=8), dimension(0:nvoisins) :: dist2
   integer, dimension(nvoisins)        :: iparnei
   real(kind=8)                        :: densav
+  integer(kind=4) :: tttt0, tttt1, ttttrate
+  real(kind=8)    :: dtdtdtdt
 
+  call system_clock(count=tttt0, count_rate=ttttrate)
   if (verbose) write(errunit,*) 'Compute mean density for each particle...'
 
   allocate(iparneigh(nhop,npart))
@@ -1416,11 +1433,11 @@ subroutine compute_mean_density_and_np
 
 
   call omp_set_num_threads(nbPes)
-  if(verbose) write(errunit,*) "[OMP] compute density with ncore=",nbPes
+  if(verbose) write(errunit,*) "    [OMP] compute density with ncore=",nbPes
   !$OMP PARALLEL DEFAULT(SHARED) PRIVATE(ipar,dist2,iparnei)
   !$OMP DO
   do ipar=1,npart
-     if (mod(ipar,10000).eq.0.and.megaverbose) write(errunit,*) 'ipar=',ipar
+   !   if (mod(ipar,10000).eq.0.and.megaverbose) write(errunit,*) 'ipar=',ipar
      call find_nearest_parts(ipar,dist2,iparnei)
      call compute_density(ipar,dist2,iparnei)
      iparneigh(1:nhop,ipar)=iparnei(1:nhop)
@@ -1430,12 +1447,12 @@ subroutine compute_mean_density_and_np
 
 ! Check for average density
   if (verbose) then
-     write(errunit,*) 'Calc average density...'
+     write(errunit,*) '    Calc average density...'
      densav=0.d0
      do ipar=1,npart
         densav=(densav*dble(ipar-1)+dble(density(ipar)))/dble(ipar)
      enddo
-     write(errunit,*) 'Average density :',densav
+     write(errunit,*) '--> Average density :',densav
   endif
   
   deallocate(mass_cell)
@@ -1443,6 +1460,9 @@ subroutine compute_mean_density_and_np
   deallocate(pos_cell)
   deallocate(sister)
   deallocate(firstchild)
+  call system_clock(count=tttt1, count_rate=ttttrate)
+  dtdtdtdt=real(tttt1-tttt0,8)/real(ttttrate,8)
+  if (verbose) write(errunit,'(A,F10.2,A)') " --> ",dtdtdtdt," seconds to compute mean density"
 
 end subroutine compute_mean_density_and_np
 
@@ -1486,7 +1506,7 @@ subroutine find_local_maxima
      endif
   enddo
  
-  if (verbose) write(errunit,*) 'Number of local maxima found :',ngroups
+  if (verbose) write(errunit,*) '--> Number of local maxima found :',ngroups
 
 ! Now Link the particles associated to the same maximum
   if (verbose) write(errunit,*) 'Create link list...'
@@ -1527,8 +1547,8 @@ subroutine find_local_maxima
   enddo
 
   if (verbose) then
-     write(errunit,*) 'Number of particles of the largest group :',nmembmax
-     write(errunit,*) 'Total number of particles in groups ',nmembtot
+     write(errunit,*) '--> Number of particles of the largest group :',nmembmax
+     write(errunit,*) '--> Total number of particles in groups ',nmembtot
   endif
   deallocate(nmemb)
   
@@ -1542,12 +1562,18 @@ subroutine create_group_tree
 
   integer(kind=4) :: mass_loc,masstmp,igroupref
   integer(kind=8) :: igroup,igr1,igr2,inode
+  integer(kind=4) :: ttt0, ttt1, tttrate
+  real(kind=8)    :: dtdtdt
   real(kind=8)    :: rhot,posg(3),posref(3),rsquare,densmoy,truemass,truemasstmp
 
   if (verbose) write(errunit,*) 'Create the tree of structures of structures'
 
 ! End of the branches of the tree
+  call system_clock(count=ttt0, count_rate=tttrate)
   call compute_saddle_list
+  call system_clock(count=ttt1, count_rate=tttrate)
+  dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+  if (verbose) write(errunit,'(A,F10.2,A)') " --> ",dtdtdt," seconds to saddle_list"
 
   if (verbose) write(errunit,*) 'Build the hierarchical tree'
 
@@ -1593,7 +1619,12 @@ subroutine create_group_tree
      idgroup(igroup)=igroup
      igroupid(igroup)=igroup
   enddo
+  if (verbose) write(errunit,*) 'Create nodes ...'
+  call system_clock(count=ttt0, count_rate=tttrate)
   call create_nodes(rhot,inode,igr1,igr2)
+  call system_clock(count=ttt1, count_rate=tttrate)
+  dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+  if (verbose) write(errunit,'(A,F10.2,A)') " --> ",dtdtdt," seconds to create nodes"
 
   deallocate(idgroup)
   deallocate(color)
@@ -1645,7 +1676,7 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
 !!$        call do_colorize(icolor_select,igroup,igr,rhot)
         ncall=0                                               !YDdebug
         call do_colorize(igroup,igr,rhot) !YDdebug
-        !write(errunit,'(A,3I8,e10.2,I8)')'End of do_colorize',icolor_select,igroup,igr,rhot,ncall
+        !write(errunit,'(A,3I8,e10.2,I8)')'End of  ',icolor_select,igroup,igr,rhot,ncall
      endif
   enddo
 
@@ -1721,9 +1752,9 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
      densmoyg=0.d0
      igr1=igrposnew(icolor-1)+1
      igr2=igrposnew(icolor)
-     densmaxgroup=-1.
+     densmaxgroup=-1.d0
      mass_comp=0
-     densmoy_comp_max=-1.
+     densmoy_comp_max=-1.d0
      igroupref=0
      do igr=igr1,igr2
         igroup=idgroup(igr)
@@ -1781,9 +1812,9 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
               write(errunit,*) 'nnodes > nnodes max'
               STOP
            endif
-           if (mod(nnodes,max(nnodesmax/10000,1)).eq.0.and.megaverbose) then
-              write(errunit,*) 'nnodes=',nnodes
-           endif
+         !   if (mod(nnodes,max(nnodesmax/10000,1)).eq.0.and.megaverbose) then
+         !      write(errunit,*) 'nnodes=',nnodes
+         !   endif
            node(nnodes)%mother=inode
            node(nnodes)%densmax=densmaxg(icolor)
            if (isisters.gt.1) then
@@ -1794,14 +1825,16 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
            node(nnodes)%nsisters=nsisters
            node(nnodes)%mass=massg(icolor)
            node(nnodes)%truemass=truemassg(icolor)
-           if (mass_loc.eq.0) then
+           ! I think this is wrong!!! not mass_loc but massg(icolor) that should be checked against nmembthresh 
+           !if (mass_loc.eq.0) then
+           if (massg(icolor).eq.0) then
               write(errunit,*) 'ERROR in create_nodes :'
               write(errunit,*) 'NULL mass for nnodes=',nnodes
               STOP
            endif
-           posfin(1:3)=real(posgg(1:3,icolor)/truemassg(icolor))
-           node(nnodes)%radius=real(rsquare(icolor))    
-           node(nnodes)%density=real(densmoy(icolor))
+           posfin(1:3)=real(posgg(1:3,icolor)/truemassg(icolor),8)
+           node(nnodes)%radius=real(rsquare(icolor),8)    
+           node(nnodes)%density=real(densmoy(icolor),8)
            if (posfin(1).ge.xlongs2) then
               posfin(1)=posfin(1)-xlong
            elseif (posfin(1).lt.-xlongs2) then
@@ -1820,19 +1853,19 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
            node(nnodes)%position(1:3)=posfin(1:3)
            node(nnodes)%rho_saddle=rhot
            node(nnodes)%level=node(inode)%level+1
-           if (megaverbose.and.node(nnodes)%mass.ge.nmembthresh) then
-              write(errunit,*) '*****************************************'
-              write(errunit,*) 'new node :',nnodes
-              write(errunit,*) 'level    :',node(nnodes)%level
-              write(errunit,*) 'nsisters :',node(nnodes)%nsisters
-              write(errunit,*) 'mass     :',node(nnodes)%mass
-              write(errunit,*) 'true mass:',node(nnodes)%truemass
-              write(errunit,*) 'radius   :',node(nnodes)%radius
-              write(errunit,*) 'position :',node(nnodes)%position
-              write(errunit,*) 'rho_saddl:',node(nnodes)%rho_saddle
-              write(errunit,*) 'rhomax   :',node(nnodes)%densmax
-              write(errunit,*) '*****************************************'
-           endif
+         !   if (megaverbose.and.node(nnodes)%mass.ge.nmembthresh) then
+         !      write(errunit,*) '*****************************************'
+         !      write(errunit,*) 'new node :',nnodes
+         !      write(errunit,*) 'level    :',node(nnodes)%level
+         !      write(errunit,*) 'nsisters :',node(nnodes)%nsisters
+         !      write(errunit,*) 'mass     :',node(nnodes)%mass
+         !      write(errunit,*) 'true mass:',node(nnodes)%truemass
+         !      write(errunit,*) 'radius   :',node(nnodes)%radius
+         !      write(errunit,*) 'position :',node(nnodes)%position
+         !      write(errunit,*) 'rho_saddl:',node(nnodes)%rho_saddle
+         !      write(errunit,*) 'rhomax   :',node(nnodes)%densmax
+         !      write(errunit,*) '*****************************************'
+         !   endif
         endif
      enddo
      node(inode)%firstchild=nnodes
@@ -2167,12 +2200,12 @@ subroutine compute_saddle_list
   integer, allocatable :: isad(:)
   integer(kind=8), allocatable :: indx(:)
 
-  if (verbose) write(errunit,*) 'Fill the end of the branches of the group tree'
+  if (verbose) write(errunit,*) '    Fill the end of the branches of the group tree'
 
 ! Allocate the array of nodes
   allocate(group(ngroups))
 
-  if (verbose) write(errunit,*) 'First count the number of neighbourgs'// &
+  if (verbose) write(errunit,*) '    First count the number of neighbourgs'// &
 &                         ' of each elementary group...'
 
   allocate(touch(ngroups))
@@ -2216,7 +2249,7 @@ subroutine compute_saddle_list
      allocate(group(igroup1)%rho_saddle_gr(1:ineigal))
   enddo 
 
-  if (verbose) write(errunit,*) 'Compute lists of neighbourgs and saddle points...'
+  if (verbose) write(errunit,*) '    Compute lists of neighbourgs and saddle points...'
 
 
 ! arrays isad_in,isad_out,rho_saddle_gr ! BOTTLENECK
@@ -2275,7 +2308,7 @@ subroutine compute_saddle_list
   deallocate(touch)
   deallocate(listg)
 
-  if (verbose) write(errunit,*) 'Establish symmetry in connections...'
+  if (verbose) write(errunit,*) '    Establish symmetry in connections...'
 
 ! Total number of connections count
   icon_count=0
@@ -2309,8 +2342,8 @@ subroutine compute_saddle_list
      endif
   enddo
 
-  if (verbose) write(errunit,*) 'Number of connections removed :',idestroy
-  if (verbose) write(errunit,*) 'Total number of connections remaining :',icon_count
+  if (verbose) write(errunit,*) '--> Number of connections removed :',idestroy
+  if (verbose) write(errunit,*) '--> Total number of connections remaining :',icon_count
 
   if (verbose) then
      write(errunit,*) 'Rebuild groups with undesired connections removed...'
@@ -2371,9 +2404,9 @@ subroutine compute_density(ipar,dist2,iparnei)
   real(kind=8),external :: spline
   integer(kind=4)       :: idist,ipar
 
-  r=sqrt(dist2(nvoisins))*0.5
-  unsr=1./r
-  contrib=0.
+  r=sqrt(dist2(nvoisins))*0.5d0
+  unsr=1.d0/r
+  contrib=0.d0
   do idist=1,nvoisins-1
      if(allocated(mass)) then
         contrib=contrib+mass(iparnei(idist))*spline(sqrt(dist2(idist))*unsr)
@@ -2397,7 +2430,8 @@ end subroutine compute_density
 !=======================================================================
 subroutine find_nearest_parts(ipar,dist2,iparnei)
 !=======================================================================
-
+! For ID(ipar) particle, find `nvoisins` nearest particles
+! and store their distances in dist2 and their IDs in iparnei
   implicit none
 
   integer(kind=4) :: ipar,idist,icell_identity,inccellpart
@@ -2452,10 +2486,10 @@ recursive subroutine walk_tree(icellidin,poshere,dist2,    &
   do while (icell_identity.ne.0)
      sc=size_cell(icell_identity)
      dx=abs(pos_cell(1,icell_identity)-poshere(1))
-     dx=max(0.,min(dx,real(xlong,8)-dx)-sc)
      dy=abs(pos_cell(2,icell_identity)-poshere(2))
-     dy=max(0.,min(dy,real(ylong,8)-dy)-sc)
      dz=abs(pos_cell(3,icell_identity)-poshere(3))
+     dx=max(0.,min(dx,real(xlong,8)-dx)-sc)
+     dy=max(0.,min(dy,real(ylong,8)-dy)-sc)
      dz=max(0.,min(dz,real(zlong,8)-dz)-sc)
      distance2=dx**2+dy**2+dz**2
      if (distance2.lt.dist2(nvoisins)) then
@@ -2476,8 +2510,8 @@ recursive subroutine walk_tree(icellidin,poshere,dist2,    &
   ! Update the closest particle ID(in iparnei) and the distance to that part(in dist2)
   do ic=1,inc-1
      icellid_out=icid(ic)
-     if (firstchild(icellid_out) < 0) then
-        if (discell2(ic).lt.dist2(nvoisins)) then
+     if (firstchild(icellid_out) < 0) then ! i.e., if leaf cell
+        if (discell2(ic).lt.dist2(nvoisins)) then ! Check if cell is closer than the farthest known particle
            npart_pos_this_node=-firstchild(icellid_out)-1
            do i=npart_pos_this_node+1,npart_pos_this_node+mass_cell(icellid_out)
               iparcell=idpart(i)
@@ -2517,6 +2551,8 @@ subroutine create_tree_structure
   integer(kind=4) :: npart_this_node,npart_pos_this_node
   integer(kind=4) :: ncell
   real(kind=8)    :: pos_this_node(3)
+  integer(kind=4) :: ttt0, ttt1, tttrate
+  real(kind=8)    :: dtdtdt
 
   if (verbose) write(errunit,*) 'Create tree structure...'
 
@@ -2545,14 +2581,19 @@ subroutine create_tree_structure
   mass_cell(1:ncellmx)=0
   sister(1:ncellmx)=0
   firstchild(1:ncellmx)=0
-  sizeroot=real(max(xlong,ylong,zlong))
-    
+  sizeroot=real(max(xlong,ylong,zlong),8)
+  call system_clock(count=ttt0, count_rate=tttrate)
+  
   call create_KDtree(nlevel,pos_this_node, &
  &                   npart_this_node,npart_pos_this_node,inccell, &
  &                   idmother)
   ncell=inccell
 
-  if (verbose) write(errunit,*) 'total number of cells =',ncell
+  call system_clock(count=ttt1, count_rate=tttrate)
+  dtdtdt=real(ttt1-ttt0,8)/real(tttrate,8)
+  
+  if (verbose) write(errunit,*) '--> total number of cells =',ncell
+  if (verbose) write(errunit,'(A,F10.2,A)') " --> ",dtdtdt," seconds to create the tree structure"
 
   deallocate(idpart_tmp)
 
@@ -2624,7 +2665,7 @@ recursive subroutine create_KDtree(nlevel,pos_this_node,npart_this_node, &
 
    if (npart_this_node.gt.0) then
       inccell=inccell+1
-      if (mod(inccell,1000000).eq.0.and.megaverbose) write(errunit,*) 'inccell=',inccell
+      if (mod(inccell,1000000).eq.0.and.megaverbose) write(errunit,*) '    inccell=',inccell,nlevelmax
       if (inccell.gt.ncellmx) then
          ncellmx_old=ncellmx
          ncellmx=ncellmx+ncellbuffer
@@ -2664,7 +2705,7 @@ recursive subroutine create_KDtree(nlevel,pos_this_node,npart_this_node, &
       endif
       pos_cell(1:3,inccell)=pos_this_node(1:3)
       mass_cell(inccell)=npart_this_node
-      size_cell(inccell)=2.**(-nlevel)*sizeroot*0.5
+      size_cell(inccell)=2.**(-nlevel)*sizeroot*0.5d0
       if (idmother.gt.0) then
          sister(inccell)=firstchild(idmother)
          firstchild(idmother)=inccell
@@ -2804,8 +2845,8 @@ subroutine remove_degenerate_particles
  &                 'Found the following number of degeneracies :',incdege
      do i=1,npart
         if (move(i)) then
-           phi=2.*pi*ran2(idum)
-           costeta=1.0-2.0*ran2(idum)
+           phi=2.d0*pi*ran2(idum)
+           costeta=1.d0 - 2.d0*ran2(idum)
            teta=acos(costeta)           
            sinteta=sin(teta)
            pos(i,1)=possav(1,i)+tolerance2*cos(phi)*sinteta
@@ -2853,9 +2894,9 @@ function spline(x)
   real(kind=8) :: spline,x
 
   if (x.le.1.) then
-     spline=1.-1.5*x**2+0.75*x**3
+     spline=1.d0 - 1.5d0*x**2 + 0.75d0*x**3
   elseif (x.le.2.) then
-     spline=0.25*(2.-x)**3
+     spline=0.25d0*(2.d0 - x)**3
   else
      spline=0.
   endif

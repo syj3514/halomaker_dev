@@ -77,6 +77,12 @@ module halo_defs
   integer(kind=4)           :: numstep
   integer(kind=4),parameter :: errunit = 0
   logical(kind=4) :: write_resim_masses                        ! for writing resim_masses.dat file
+  integer(kind=4)           :: dchmod = int(o'755')
+  character(len=5)          :: dchmod_str = '755'
+  integer(kind=4)           :: fchmod = int(o'644')
+  character(len=5)          :: fchmod_str = '644'
+  integer(kind=4)           :: uid = -1
+  integer(kind=4)           :: gid = -1
   !======================================================================
 
 
@@ -114,10 +120,11 @@ module halo_defs
    integer(kind=4), parameter :: nparmax=512*512*512
    integer(kind=4),parameter  :: nparbuffer=128**3
    integer(kind=8),parameter  :: ncellbuffermin=128**3
-   integer(kind=4),parameter  :: nlevelmax=30,npartpercell=20
+   ! integer(kind=4),parameter  :: nlevelmax=30,npartpercell=100
+   integer(kind=4),parameter  :: npartpercell=100
    integer(kind=4)            :: lin=10,lsin=11,lin2=12
    integer(kind=4)            :: loudis=12,lounei=13,lounode=14,loupartnode=15,lounodedyn=16
-   real(kind=8)            :: bignum=1.e30
+   real(kind=8)            :: bignum=1.d30
    ! Physical constants (units : m s kg) ->
    real(kind=8), parameter :: gravitational_constant=6.6726d-11
    real(kind=8), parameter :: critical_density= 1.8788d-26
@@ -150,7 +157,7 @@ module halo_defs
    real(kind=8)    :: aexp_hubble_const,aexp_mega_parsec_sqrt3
    real(kind=8)    :: aexp_mega_parsec,aexp_max
    integer(kind=8) :: npart
-   integer(kind=4) :: nvoisins,nhop,ntype
+   integer(kind=4) :: nvoisins,nhop,ntype,nlevelmax
    integer(kind=8) :: ncellmx
    integer(kind=4) :: ngroups,nmembthresh,nnodes,nnodesmax
    integer(kind=4) :: ncpu,nmpi,niterations
@@ -218,6 +225,8 @@ character(200)            :: agor_file
 integer(kind=4),parameter :: nshells = 100
 #endif
 
+logical :: isprinting=.false.
+integer :: tqdm_icalced=0
 
 contains
 
@@ -266,6 +275,37 @@ contains
     return
 
   end subroutine clear_halo
+
+
+  subroutine tqdm(n, t0, iprint, every)
+    integer :: i, n, every
+    integer :: t0
+    integer :: t, rate
+    real(8) :: elapsed, frac, eta
+
+    !  if (iomp /= 0 .and. i /= n) return
+    tqdm_icalced = tqdm_icalced + 1
+    if (isprinting .and. i /= n) return
+    isprinting = .true.
+    !  if (mod(tqdm_icalced, every) /= 0 .and. i /= n) return
+    if (mod(iprint, every).eq.0) then
+      call system_clock(t, rate)
+      elapsed = real(t - t0, 8) / real(rate, 8)
+      frac = real(tqdm_icalced, 8) / real(n, 8)
+      if (frac > 0d0) then
+         eta = elapsed * (1d0/frac - 1d0)
+      else
+         eta = 0d0
+      end if
+
+    
+      write(*,'(a,f6.2,a,i0,a,i0,a,f8.1,a)', advance='no') &
+      char(13)//'Progress: ', 100d0*frac, '%  (', tqdm_icalced, '/', n, ')  ETA ', eta, ' s'
+      end if
+      iprint = iprint + 1
+      isprinting = .false.
+    if (tqdm_icalced == n) write(*,*)  ! newline at end
+  end subroutine tqdm
 
 !***********************************************************************
 !///////////////////////////////////////////////////////////////////////
