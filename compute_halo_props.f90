@@ -499,6 +499,7 @@ contains
     implicit none 
 
     real(kind=8)    :: read_time_ini,read_time_end
+    integer(kind=4) :: ttt0, ttt1, tttrate
 
     write(errunit,*) '> In routine make_halos '
     write(errunit,*) '> ----------------------'
@@ -578,7 +579,8 @@ contains
     write(errunit,*) '> end of test for read_gadget'
     stop
 #endif
-    call cpu_time(read_time_ini)
+   !  call cpu_time(read_time_ini)
+    call system_clock(count=ttt0, count_rate=tttrate)
     if(method .eq.'FOF') then
        ! compute density when most dense particle is choosen as center
        call fof_main
@@ -589,11 +591,13 @@ contains
        ! no nead to keep information about density when choosing particle closest to the cdm as center
        if(cdm) deallocate(density)
     end if
-    call cpu_time(read_time_end)
+    call system_clock(count=ttt1, count_rate=tttrate)
+   !  call cpu_time(read_time_end)
 
     write(errunit,'(a,i3,a,i8)') ' > Number of halos with more than     ', nMembers,' particles:',nb_of_halos
     write(errunit,'(a,i3,a,i8)') ' > Number of sub-halos with more than ', nMembers,' particles:',nb_of_subhalos
-    write(errunit,*) '> time_step computations took : ',nint(read_time_end - read_time_ini),' seconds'
+   !  write(errunit,*) '> time_step computations took : ',nint(read_time_end - read_time_ini),' seconds'
+    write(errunit,*) '> time_step computations took : ',real(ttt1-ttt0,8)/real(tttrate,8),' seconds'
   
     return
 
@@ -1945,10 +1949,9 @@ recursive subroutine det_halo_center_sphere(h,x0,y0,z0,r0)
        yc = y0
        zc = z0
     endif
-    
 
     if(r0 > dcell_min .and. mtot>0)then
-       call det_halo_center_sphere(h,xc,yc,zc,(1d0-eps_SC)*r0)
+       call det_halo_center_sphere(h,xc,yc,zc,(1d0-eps_SC)*r0)    
     else
 
        pc%x = real(xc,8)

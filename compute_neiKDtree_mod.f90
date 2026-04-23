@@ -317,7 +317,6 @@ module neiKDtree
   use input_output
   integer(kind=8)::ncall         !YDdebug
   integer(kind=8)::icolor_select !YDdebug
-  integer :: tqdm0, tqdmrate, tqdm_iprinted
   contains
 
 !=======================================================================
@@ -1437,7 +1436,6 @@ subroutine compute_mean_density_and_np
   !$OMP PARALLEL DEFAULT(SHARED) PRIVATE(ipar,dist2,iparnei)
   !$OMP DO
   do ipar=1,npart
-   !   if (mod(ipar,10000).eq.0.and.megaverbose) write(errunit,*) 'ipar=',ipar
      call find_nearest_parts(ipar,dist2,iparnei)
      call compute_density(ipar,dist2,iparnei)
      iparneigh(1:nhop,ipar)=iparnei(1:nhop)
@@ -1557,7 +1555,6 @@ end subroutine find_local_maxima
 !=======================================================================
 subroutine create_group_tree
 !=======================================================================
-
   implicit none
 
   integer(kind=4) :: mass_loc,masstmp,igroupref
@@ -1676,7 +1673,6 @@ recursive subroutine create_nodes(rhot,inode,igr1,igr2)
 !!$        call do_colorize(icolor_select,igroup,igr,rhot)
         ncall=0                                               !YDdebug
         call do_colorize(igroup,igr,rhot) !YDdebug
-        !write(errunit,'(A,3I8,e10.2,I8)')'End of  ',icolor_select,igroup,igr,rhot,ncall
      endif
   enddo
 
@@ -2154,7 +2150,6 @@ recursive subroutine do_colorize_origin(igroup,igr,rhot) !YDdebug
   real(kind=8)  :: rhot  
 
   ncall=ncall+1
-!! $  write(errunit,'(A,3I8,e10.2,I8)')'do_colorize',icolor_select,igroup,igr,rhot,ncall
   color(igr)=icolor_select
   neig=group(igroup)%nhnei
   do ineig=1,group(igroup)%nhnei

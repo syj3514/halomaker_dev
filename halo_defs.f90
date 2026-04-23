@@ -225,8 +225,6 @@ character(200)            :: agor_file
 integer(kind=4),parameter :: nshells = 100
 #endif
 
-logical :: isprinting=.false.
-integer :: tqdm_icalced=0
 
 contains
 
@@ -275,37 +273,6 @@ contains
     return
 
   end subroutine clear_halo
-
-
-  subroutine tqdm(n, t0, iprint, every)
-    integer :: i, n, every
-    integer :: t0
-    integer :: t, rate
-    real(8) :: elapsed, frac, eta
-
-    !  if (iomp /= 0 .and. i /= n) return
-    tqdm_icalced = tqdm_icalced + 1
-    if (isprinting .and. i /= n) return
-    isprinting = .true.
-    !  if (mod(tqdm_icalced, every) /= 0 .and. i /= n) return
-    if (mod(iprint, every).eq.0) then
-      call system_clock(t, rate)
-      elapsed = real(t - t0, 8) / real(rate, 8)
-      frac = real(tqdm_icalced, 8) / real(n, 8)
-      if (frac > 0d0) then
-         eta = elapsed * (1d0/frac - 1d0)
-      else
-         eta = 0d0
-      end if
-
-    
-      write(*,'(a,f6.2,a,i0,a,i0,a,f8.1,a)', advance='no') &
-      char(13)//'Progress: ', 100d0*frac, '%  (', tqdm_icalced, '/', n, ')  ETA ', eta, ' s'
-      end if
-      iprint = iprint + 1
-      isprinting = .false.
-    if (tqdm_icalced == n) write(*,*)  ! newline at end
-  end subroutine tqdm
 
 !***********************************************************************
 !///////////////////////////////////////////////////////////////////////
